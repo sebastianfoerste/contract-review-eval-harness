@@ -39,6 +39,12 @@ wheels/
 # Static GitHub Pages site, regenerate with make site
 /site/
 
+# Web bench (Next.js). Local only; the published app uses its own Postgres.
+node_modules/
+.next/
+.pglite/
+.pyodide-cache/
+
 # Environment files. Real values stay local; only example files are tracked.
 .env.*
 !.env.example
