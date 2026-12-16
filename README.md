@@ -6,6 +6,8 @@
 
 Offline, deterministic, no API key. Synthetic contracts only. Not legal advice.
 
+A web bench in this repository scores a pasted review and can keep a signed-in history.
+
 ![Actual output of make demo: the NDA scorecard](https://raw.githubusercontent.com/sebastianfoerste/contract-review-eval-harness/main/docs/demo.png)
 
 *Actual output of `make demo`, rendered as an image.*
