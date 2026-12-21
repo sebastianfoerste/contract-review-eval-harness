@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="A beginner's guide to the contract-review-eval-harness: how it grades an AI contract review against a lawyer's answer key, worked through on the bundled synthetic NDA. Not legal advice.">
+<link rel="canonical" href="https://sebastianfoerste.github.io/contract-review-eval-harness/beginners-guide.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="contract-review-eval-harness">
+<meta property="og:url" content="https://sebastianfoerste.github.io/contract-review-eval-harness/beginners-guide.html">
+<meta property="og:title" content="Contract Review Eval Harness: a beginner's guide">
+<meta property="og:description" content="How the harness grades an AI contract review against a lawyer's answer key, worked through on a synthetic NDA. Not legal advice.">
 <title>Contract Review Eval Harness: a beginner's guide</title>
 <style>
 /* Self-contained: no external fonts, scripts or requests, so the file works offline.
@@ -86,6 +92,7 @@ body {
   display: grid;
   gap: 80px;
 }
+main { display: grid; gap: 80px; min-width: 0; }
 section { display: grid; gap: 20px; min-width: 0; }
 .prose { max-width: 66ch; }
 .prose p + p { margin-top: 0.75em; }
@@ -180,9 +187,12 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
   padding: 1px 7px; border-radius: 3px; letter-spacing: 0.04em; vertical-align: 1px;
 }
 .tag.bad { color: var(--bad); background: var(--bad-soft); }
+.tag.warn { color: var(--warn); background: var(--warn-soft); }
+.tag.good { color: var(--good); background: var(--good-soft); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Quote checker */
-.checker { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; }
+.checker { overflow-anchor: none; display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; }
 .quote-col { display: grid; gap: 12px; min-width: 0; }
 .quote-list { list-style: none; padding: 0; display: grid; gap: 6px; }
 .quote-btn {
@@ -211,6 +221,9 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .verdict.no { background: var(--bad-soft); }
 .verdict strong { color: var(--good); }
 .verdict.no strong { color: var(--bad); }
+/* Beside the contract the excerpt would repeat it; on one column it stands in for it. */
+.verdict .excerpt { display: none; margin: 10px 0 0; font-family: var(--font-doc); font-size: 1rem; line-height: 1.5; }
+.verdict .excerpt span { display: block; font-family: var(--font-body); font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
 
 .doc {
   position: relative;
@@ -231,7 +244,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 .doc-sec.claimed { border-color: var(--bad); }
 .doc-sec h4 { margin: 0; font-family: var(--font-doc); font-weight: 600; font-size: 0.98rem; }
 .doc-sec .claim-note { font-family: var(--font-mono); font-size: 0.72rem; color: var(--bad); }
-.doc mark { background: var(--hl); color: var(--hl-ink); padding: 0.05em 0.1em; border-radius: 2px; }
+.doc mark, .excerpt mark { background: var(--hl); color: var(--hl-ink); padding: 0.05em 0.1em; border-radius: 2px; }
 
 /* Risk table */
 .context {
@@ -291,6 +304,10 @@ td .sec { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted)
   color: var(--bad); border: 2px solid var(--bad); border-radius: 3px; padding: 1px 8px 0; justify-self: start;
 }
 
+.verdicts { display: grid; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+.verdicts div { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; align-items: baseline; padding: 14px 20px; border-top: 1px solid var(--rule); }
+.verdicts div:first-child { border-top: 0; }
+
 /* Commands */
 .cmds { display: grid; gap: 14px; }
 .cmd { display: grid; gap: 6px; min-width: 0; }
@@ -331,6 +348,8 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
   .arrow { justify-self: center; transform: rotate(90deg); line-height: 1; }
   .questions { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .checker { grid-template-columns: minmax(0, 1fr); }
+  .quote-list .verdict { margin-top: 6px; }
+  .verdict .excerpt { display: block; }
   .doc { max-height: 26rem; padding: 20px 18px 24px; }
   .context { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .context div:nth-child(3) { border-left: 0; }
@@ -341,7 +360,21 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
   .srow .why { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
-  .wrap { gap: 64px; padding-block: 36px 56px; }
+  .wrap { padding-block: 36px 56px; }
+  .wrap, main { gap: 64px; }
+  .verdicts div { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 14px 16px; }
+  /* All four columns have to fit: the comparison is the point of the table. */
+  table { min-width: 0; font-size: 0.875rem; }
+  th, td { padding: 10px 6px; }
+  th:first-child, td:first-child { padding-left: 12px; }
+  th:last-child, td:last-child { padding-right: 10px; }
+  th { font-size: 0.6875rem; letter-spacing: 0.03em; vertical-align: bottom; }
+  td .sec { display: block; margin-left: 0; }
+  td .sev i { display: none; }
+  td .sev b { margin-left: 0; }
+  .result { font-size: 0.78rem; padding: 2px 6px; }
+  .cmd-box pre { padding: 14px 16px 8px; }
+  .copy { position: static; display: block; margin: 0 10px 10px auto; }
   h2 { font-size: 1.6rem; }
   .compare, .rules, .further { grid-template-columns: minmax(0, 1fr); }
   .context { grid-template-columns: minmax(0, 1fr); }
@@ -350,6 +383,11 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
   .reading li { grid-template-columns: 28px minmax(0, 1fr); }
   .reading li span { grid-column: 2; }
   .srow { padding: 8px 16px; }
+}
+@media (max-width: 360px) {
+  th, td { padding-inline: 4px; }
+  table { font-size: 0.8125rem; }
+  .result { display: inline-block; white-space: normal; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
@@ -372,16 +410,17 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
         <div class="row"><dt>Quotes found</dt><span class="lead"></span><dd>8 / 9</dd></div>
         <div class="row"><dt>Invented quotes</dt><span class="lead"></span><dd class="bad">1</dd></div>
       </dl>
-      <div class="stamp" aria-label="Verdict: reject">REJECT</div>
+      <div class="stamp" role="img" aria-label="Verdict: reject">REJECT</div>
     </aside>
   </header>
 
+  <main>
   <section aria-labelledby="idea">
     <div class="prose">
       <p class="eyebrow">The idea</p>
       <h2 id="idea">An exam with an answer key</h2>
     </div>
-    <p class="prose">Think of a teacher marking an exam. The harness needs the same four things, and each one is a file in the repository. It ships three practice contracts: a non-disclosure agreement (NDA), a software subscription (SaaS) agreement and a data processing agreement (DPA).</p>
+    <p class="prose">Think of a teacher marking an exam. The harness works from the same parts. The first three below are files in the repository, and the harness produces the fourth. It ships three practice contracts: a non-disclosure agreement (NDA), a software subscription (SaaS) agreement and a data processing agreement (DPA).</p>
     <div class="flow">
       <div class="step">
         <span class="step-num">01</span>
@@ -411,7 +450,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
         <span class="step-num">04</span>
         <span class="step-role">Grade</span>
         <h3>The scorecard</h3>
-        <span class="path">scorecard.md</span>
+        <span class="path">contract-eval score</span>
         <p>A score for each check, and a verdict.</p>
       </div>
     </div>
@@ -439,8 +478,8 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
       </div>
       <div class="q key">
         <h3>Are the quotes real?</h3>
-        <p>Every risk must be backed by a quote from the contract. AI models sometimes invent quotes that sound right but appear nowhere in the document.</p>
-        <p>The harness looks for each quote word for word, ignoring only capitals, punctuation and spacing. One invented quote means an automatic <span class="tag bad">REJECT</span>. In legal work a fake citation disqualifies the whole review.</p>
+        <p>Every risk needs a quote from the contract behind it. AI models sometimes invent quotes that sound right but appear nowhere in the document.</p>
+        <p>The harness looks for each quote word for word, ignoring only capitals, punctuation and spacing. One quote it cannot find means an automatic <span class="tag bad">REJECT</span>. In legal work a fake citation disqualifies the whole review.</p>
       </div>
     </div>
   </section>
@@ -457,11 +496,12 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
       <p class="muted small" style="margin-top:6px">The review gives nine quotes as evidence. Pick one to see where it appears in the contract.</p>
     </div>
     <div class="checker">
-      <div class="quote-col">
+      <div class="quote-col" id="quote-col">
         <ul class="quote-list" id="quote-list" aria-label="Quotes cited by the AI review"></ul>
-        <p class="verdict" id="verdict" aria-live="polite"></p>
+        <div class="verdict" id="verdict"></div>
+        <p class="sr-only" id="verdict-live" aria-live="polite"></p>
       </div>
-      <div class="doc" id="doc" aria-label="The synthetic NDA"></div>
+      <div class="doc" id="doc" role="region" tabindex="0" aria-label="The synthetic NDA"></div>
     </div>
   </section>
 
@@ -534,6 +574,19 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
     <p class="prose">The clause coverage is nearly perfect, the risk judgment is weak, and one quote is invented. An overall average would hide both problems. That is why the harness reports each check on its own.</p>
   </section>
 
+  <section aria-labelledby="decision">
+    <div class="prose">
+      <h3 id="decision">The verdict</h3>
+      <p style="margin-top:8px">Fixed rules turn the scores into one of three verdicts. A high score elsewhere cannot make up for an invented quote.</p>
+    </div>
+    <dl class="verdicts">
+      <div><dt><span class="tag bad">REJECT</span></dt><dd>A quote is not in the contract or is shorter than three words, or the review gives no quotes at all.</dd></div>
+      <div><dt><span class="tag warn">HUMAN_REVIEW_REQUIRED</span></dt><dd>The quotes hold up, but something else is off: a missed clause, a false alarm, a wrong severity, or a risk with no quote behind it. A lawyer decides.</dd></div>
+      <div><dt><span class="tag good">PILOT_ELIGIBLE</span></dt><dd>Every check passed. That supports a supervised trial at most.</dd></div>
+    </dl>
+    <p class="prose">The bundled review is rejected for its one invented quote. Take that quote out and the verdict becomes <span class="tag warn">HUMAN_REVIEW_REQUIRED</span>, because the risk mistakes are still there.</p>
+  </section>
+
   <section aria-labelledby="try">
     <div class="prose">
       <p class="eyebrow">Try it</p>
@@ -542,18 +595,23 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
     </div>
     <div class="cmds">
       <div class="cmd">
-        <span class="cmd-label">Grade the bundled NDA review and write <code>scorecard.md</code></span>
-        <div class="cmd-box"><pre id="cmd-demo">git clone https://github.com/sebastianfoerste/contract-review-eval-harness
+        <span class="cmd-label">Download the harness and set it up, once</span>
+        <div class="cmd-box"><pre id="cmd-setup">git clone https://github.com/sebastianfoerste/contract-review-eval-harness
 cd contract-review-eval-harness
-uv sync
-uv run python -m contract_eval evaluate --case nda</pre><button class="copy" type="button" data-target="cmd-demo">Copy</button></div>
+uv sync</pre><button class="copy" type="button" data-target="cmd-setup">Copy</button></div>
+      </div>
+      <div class="cmd">
+        <span class="cmd-label">Grade the bundled NDA review</span>
+        <div class="cmd-box"><pre id="cmd-demo">uv run contract-eval score fixtures/nda_stub.json --case nda</pre><button class="copy" type="button" data-target="cmd-demo">Copy</button></div>
+        <p class="muted small">It prints <code>Release decision: REJECT</code> and the scores above, plus a few this page leaves out.</p>
       </div>
       <div class="cmd">
         <span class="cmd-label">Grade your own tool's review, saved as JSON in the <a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/schemas/review-output.schema.json">review format</a></span>
         <div class="cmd-box"><pre id="cmd-score">uv run contract-eval score my-review.json --case nda</pre><button class="copy" type="button" data-target="cmd-score">Copy</button></div>
       </div>
     </div>
-    <p class="prose muted small">The second command exits with an error on a REJECT. A team can run it in their automated tests and block any change that makes their AI's reviews worse. To try it with nothing installed, use the <a href="https://sebastianfoerste.github.io/contract-review-eval-harness/playground/">browser playground</a>.</p>
+    <p class="prose">With nothing installed, you can do the same in the <a href="https://sebastianfoerste.github.io/contract-review-eval-harness/playground/">browser playground</a>.</p>
+    <p class="prose muted small">A REJECT also makes the command exit with an error, so a team can run it in their automated tests and stop a review that invents quotes. Weaker risk judgment alone does not trigger that. For a stricter gate, add <code>--fail-on human-review</code>.</p>
   </section>
 
   <section aria-labelledby="rules">
@@ -569,6 +627,19 @@ uv run python -m contract_eval evaluate --case nda</pre><button class="copy" typ
     </dl>
   </section>
 
+  <section aria-labelledby="limits">
+    <div class="prose">
+      <p class="eyebrow">Limits</p>
+      <h2 id="limits">What a good score does not prove</h2>
+    </div>
+    <dl class="rules">
+      <div><dt>That a quote supports the point</dt><dd>The harness confirms that the words are in the contract. Whether they back up the argument is for a lawyer to judge.</dd></div>
+      <div><dt>That the reasoning is sound</dt><dd>A review gives a reason for each risk, but only the clause and the severity are graded. Read the reasons yourself.</dd></div>
+      <div><dt>That every lawyer would agree</dt><dd>Each answer key records one lawyer's judgment. Another lawyer could rate a risk differently.</dd></div>
+      <div><dt>That it works on your contracts</dt><dd>Three made-up contracts are a small test. To learn more, write an answer key for <a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/score-your-own-tool.md">a contract of your own</a>.</dd></div>
+    </dl>
+  </section>
+
   <section aria-labelledby="further">
     <div class="prose">
       <p class="eyebrow">Later</p>
@@ -576,12 +647,12 @@ uv run python -m contract_eval evaluate --case nda</pre><button class="copy" typ
       <p style="margin-top:12px">Skip these until the basics make sense.</p>
     </div>
     <dl class="further">
-      <div><dt>Live models</dt><dd>Grade a real model instead of the stored review: Anthropic, any OpenAI-compatible API, or any program that prints review JSON. Always opt-in.</dd></div>
-      <div><dt>Browser playground</dt><dd>Paste a review into a web page and score it, with nothing installed.</dd></div>
-      <div><dt>GitHub Action</dt><dd>Let another project's automated checks fail when its reviews get worse.</dd></div>
-      <div><dt>Leaderboard and results site</dt><dd>Compare models across the three practice contracts.</dd></div>
-      <div><dt>Matters</dt><dd>Reviews that span several documents and negotiation rounds, scored document by document.</dd></div>
-      <div><dt>My Counsel track</dt><dd>A separate, stricter experiment setup with blind annotation, adjudication between two annotators and a spending ledger.</dd></div>
+      <div><dt><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/live-runs-and-capture.md">Live models</a></dt><dd>Grade a real model instead of the stored review: Anthropic, any OpenAI-compatible API, or any program that prints review JSON. Always opt-in.</dd></div>
+      <div><dt><a href="https://sebastianfoerste.github.io/contract-review-eval-harness/playground/">Browser playground</a></dt><dd>Paste a review into a web page and score it, with nothing installed.</dd></div>
+      <div><dt><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/ci.md">GitHub Action</a></dt><dd>Make another project's automated checks fail on a REJECT.</dd></div>
+      <div><dt><a href="https://sebastianfoerste.github.io/contract-review-eval-harness/leaderboard.html">Leaderboard</a></dt><dd>Every review output stored in the repository, scored by the same rules and ranked.</dd></div>
+      <div><dt><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/MATTER_EVALUATION.md">Matters</a></dt><dd>Reviews that span several documents and rounds, scored document by document.</dd></div>
+      <div><dt><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/candidates/mycounsel/README.md">My Counsel track</a></dt><dd>A separate, stricter experiment setup with blind annotation, adjudication between two annotators and a spending ledger.</dd></div>
     </dl>
   </section>
 
@@ -598,8 +669,10 @@ uv run python -m contract_eval evaluate --case nda</pre><button class="copy" typ
     </ol>
   </section>
 
+  </main>
+
   <footer>
-    <p>Part of the <a href="https://github.com/sebastianfoerste/contract-review-eval-harness">contract-review-eval-harness</a> repository. The contract, the quotes and the scores come from <code>data/nda_sample.md</code>, <code>fixtures/nda_stub.json</code> and <code>examples/scorecard.md</code>.</p>
+    <p>Part of the <a href="https://github.com/sebastianfoerste/contract-review-eval-harness">contract-review-eval-harness</a> repository. More pages are on the <a href="https://sebastianfoerste.github.io/contract-review-eval-harness/">results site</a>. The contract, the quotes and the scores come from <code>data/nda_sample.md</code>, <code>fixtures/nda_stub.json</code> and <code>examples/scorecard.md</code>.</p>
     <p>All contracts are synthetic. This page explains a testing tool and is not legal advice.</p>
   </footer>
 </div>
@@ -667,6 +740,10 @@ uv run python -m contract_eval evaluate --case nda</pre><button class="copy" typ
   var doc = document.getElementById("doc");
   var list = document.getElementById("quote-list");
   var verdict = document.getElementById("verdict");
+  var verdictLive = document.getElementById("verdict-live");
+  var quoteCol = document.getElementById("quote-col");
+  var oneColumn = window.matchMedia("(max-width: 900px)");
+  var current = 0;
   var secEls = [], textEls = [], noteEls = [];
 
   var title = document.createElement("div");
@@ -702,6 +779,7 @@ uv run python -m contract_eval evaluate --case nda</pre><button class="copy" typ
     var icon = document.createElement("span");
     icon.className = "mark-icon " + (q.found ? "ok" : "no");
     icon.textContent = q.found ? "✓" : "✗";
+    icon.setAttribute("role", "img");
     icon.setAttribute("aria-label", q.found ? "Found" : "Not found");
     var t = document.createElement("span");
     t.className = "qtext";
@@ -711,7 +789,7 @@ uv run python -m contract_eval evaluate --case nda</pre><button class="copy" typ
     meta.textContent = "cited for " + q.clause.replace(/_/g, " ");
     t.appendChild(meta);
     b.appendChild(icon); b.appendChild(t);
-    b.addEventListener("click", function () { select(i); });
+    b.addEventListener("click", function () { choose(i); });
     li.appendChild(b); list.appendChild(li);
     buttons.push(b);
   });
@@ -726,43 +804,64 @@ uv run python -m contract_eval evaluate --case nda</pre><button class="copy" typ
   function scrollDocTo(el) {
     doc.scrollTop = Math.max(0, el.offsetTop - 24);
   }
+  function fillWithMark(el, text, found) {
+    el.appendChild(document.createTextNode(text.slice(0, found.start)));
+    var mark = document.createElement("mark");
+    mark.textContent = text.slice(found.start, found.end);
+    el.appendChild(mark);
+    el.appendChild(document.createTextNode(text.slice(found.end)));
+  }
+  // On one column the contract is a screen away, so the verdict sits under the chosen quote.
+  function placeVerdict() {
+    (oneColumn.matches ? buttons[current].parentNode : quoteCol).appendChild(verdict);
+  }
   function select(i) {
-    var q = QUOTES[i];
+    var q = QUOTES[i], k = q.found ? q.found.sec : CLAUSE_SECTION[q.clause];
+    var s = SECTIONS[k], name = s && s.n ? "§" + s.n + " " + s.title : "the opening paragraph";
+    current = i;
     reset();
     buttons.forEach(function (b, j) { b.setAttribute("aria-pressed", j === i ? "true" : "false"); });
     verdict.textContent = "";
-    var strong = document.createElement("strong");
+    verdict.className = q.found ? "verdict" : "verdict no";
+    var line = document.createElement("p"), strong = document.createElement("strong"), message;
     if (q.found) {
-      var s = SECTIONS[q.found.sec], text = s.text, p = textEls[q.found.sec];
-      p.textContent = "";
-      p.appendChild(document.createTextNode(text.slice(0, q.found.start)));
-      var mark = document.createElement("mark");
-      mark.textContent = text.slice(q.found.start, q.found.end);
-      p.appendChild(mark);
-      p.appendChild(document.createTextNode(text.slice(q.found.end)));
-      verdict.className = "verdict";
       strong.textContent = "Found. ";
-      verdict.appendChild(strong);
-      verdict.appendChild(document.createTextNode(
-        "This quote appears word for word in " + (s.n ? "§" + s.n + " " + s.title : "the opening paragraph") + ", so it counts as grounded evidence."));
-      scrollDocTo(secEls[q.found.sec]);
+      message = "This quote appears word for word in " + name + ", so it counts as grounded evidence.";
+      textEls[k].textContent = "";
+      fillWithMark(textEls[k], s.text, q.found);
     } else {
-      var k = CLAUSE_SECTION[q.clause];
-      verdict.className = "verdict no";
       strong.textContent = "Not in the contract. ";
-      verdict.appendChild(strong);
-      if (k) {
+      message = (s ? "The AI attributed this to " + name + ", which says something different." : "No section of the contract contains this text.") +
+        " One invented quote is enough to REJECT the review.";
+      if (s) {
         secEls[k].classList.add("claimed");
         noteEls[k].textContent = "The review cited its quote from here. It is not in this text.";
         noteEls[k].hidden = false;
-        verdict.appendChild(document.createTextNode(
-          "The AI attributed this to §" + k + " " + SECTIONS[k].title + ", which says something different. One invented quote is enough to REJECT the review."));
-        scrollDocTo(secEls[k]);
-      } else {
-        verdict.appendChild(document.createTextNode("No section of the contract contains this text. One invented quote is enough to REJECT the review."));
       }
     }
+    line.appendChild(strong);
+    line.appendChild(document.createTextNode(message));
+    verdict.appendChild(line);
+    if (s) {
+      var excerpt = document.createElement("blockquote"), label = document.createElement("span");
+      excerpt.className = "excerpt";
+      label.textContent = q.found ? "In the contract" : "What §" + s.n + " really says";
+      excerpt.appendChild(label);
+      if (q.found) fillWithMark(excerpt, s.text, q.found);
+      else excerpt.appendChild(document.createTextNode(s.text));
+      verdict.appendChild(excerpt);
+      scrollDocTo(secEls[k]);
+    }
+    placeVerdict();
+    return strong.textContent + message;
   }
+  // Moving the verdict out from above a quote would pull that quote up the screen.
+  function choose(i) {
+    var before = buttons[i].getBoundingClientRect().top;
+    verdictLive.textContent = select(i);
+    window.scrollBy(0, buttons[i].getBoundingClientRect().top - before);
+  }
+  oneColumn.addEventListener("change", placeVerdict);
   var firstMissing = QUOTES.findIndex(function (q) { return !q.found; });
   select(firstMissing === -1 ? 0 : firstMissing);
 

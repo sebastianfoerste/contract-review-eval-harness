@@ -2,18 +2,24 @@
 
 The page is one self-contained file, so it carries copies of the contract text, the
 stub's citations, its risk calls and the scorecard numbers. These checks fail when a
-copy drifts from its source, and when the page starts loading anything from another
-host.
+copy drifts from its source, when a verdict rule or command it states stops holding, and
+when the page starts loading anything from another host.
 """
 
 from __future__ import annotations
 
+import html
 import json
 import re
+import shlex
+from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from contract_eval.adapters import get_adapter
-from contract_eval.api import load_case, score_review
+from contract_eval.api import evaluate_review, load_case, score_review
+from contract_eval.cli import main
 
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "beginners-guide.html"
@@ -108,8 +114,12 @@ SCORE_ROWS = {
 }
 
 
+def _shown_scores() -> dict[str, str]:
+    return dict(re.findall(r'<span class="name">([^<]+)</span><span class="val">([^<]+)</span>', _guide()))
+
+
 def test_guide_scorecard_matches_the_scorer() -> None:
-    shown = dict(re.findall(r'<span class="name">([^<]+)</span><span class="val">([^<]+)</span>', _guide()))
+    shown = _shown_scores()
     assert set(shown) == set(SCORE_ROWS)
     scores = _nda_scores()
     for label, key in SCORE_ROWS.items():
@@ -132,7 +142,85 @@ def test_guide_summary_matches_the_scorer() -> None:
     }
 
 
+def _without_the_invented_quote(review: dict) -> None:
+    review["citations"] = [c for c in review["citations"] if c["clause_type"] != "notices"]
+
+
+def _worse_judgment(review: dict) -> None:
+    _without_the_invented_quote(review)
+    for flag in review["risk_flags"]:
+        flag["severity"] = "medium" if flag["severity"] == "low" else "low"
+
+
+def _no_quotes(review: dict) -> None:
+    review["citations"] = []
+
+
+def _two_word_quote(review: dict) -> None:
+    _without_the_invented_quote(review)
+    review["citations"].append({"quote": "signature block", "clause_type": "notices"})
+
+
+def _all_correct_with_empty_reasons(review: dict) -> None:
+    gold = _json("expected/nda.json")
+    _without_the_invented_quote(review)
+    review["clauses"] = [{"clause_type": c, "text": c} for c in gold["clause_types"]]
+    review["risk_flags"] = [
+        {"clause_type": c, "severity": s, "rationale": "x"} for c, s in gold["risk_flags"].items()
+    ]
+    review["citations"].append({"quote": "are effective when sent by email", "clause_type": "notices"})
+
+
+@pytest.mark.parametrize(
+    ("change", "verdict"),
+    [
+        (lambda review: None, "REJECT"),
+        (_no_quotes, "REJECT"),
+        (_two_word_quote, "REJECT"),
+        (_without_the_invented_quote, "HUMAN_REVIEW_REQUIRED"),
+        (_worse_judgment, "HUMAN_REVIEW_REQUIRED"),
+        (_all_correct_with_empty_reasons, "PILOT_ELIGIBLE"),
+    ],
+)
+def test_guide_verdict_rules_hold(change: Callable[[dict], None], verdict: str) -> None:
+    """The verdict list, "take that quote out", "weaker risk judgment alone does not
+    trigger that" and "only the clause and the severity are graded" are claims about the
+    policy, so each is run through it."""
+    review = _json("fixtures/nda_stub.json")
+    review.pop("_comment")
+    change(review)
+    assert evaluate_review(review, load_case("nda")).verdict.value == verdict
+    assert re.search(rf'<dt><span class="tag \w+">{verdict}</span></dt>', _guide())
+
+
+def test_guide_command_prints_the_verdict_and_scores_it_promises(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    command = re.search(r'<pre id="cmd-demo">([^<]+)</pre>', _guide())
+    assert command, "the demo command is missing"
+    argv = shlex.split(html.unescape(command.group(1)))
+    assert argv[:3] == ["uv", "run", "contract-eval"]
+    monkeypatch.chdir(ROOT)
+    with pytest.raises(SystemExit) as stopped:
+        main(argv[3:])
+    assert stopped.value.code == 1
+    printed = capsys.readouterr().out
+    assert "Release decision: REJECT" in printed
+    shown = _shown_scores()
+    shown["Hallucination count"] = shown.pop("Invented quotes")  # the page's plainer name for it
+    for label, value in shown.items():
+        assert f"| {label} | {value} |" in printed, label
+
+
+def test_guide_links_into_the_repository_resolve() -> None:
+    targets = re.findall(
+        r'href="https://github\.com/sebastianfoerste/contract-review-eval-harness/blob/main/([^"#]+)', _guide()
+    )
+    assert targets
+    assert [t for t in targets if not (ROOT / t).is_file()] == []
+
+
 def test_guide_loads_nothing_from_another_host() -> None:
-    page = _guide()
+    page = re.sub(r'<link rel="canonical" href="[^"]+">', "", _guide())  # named, never fetched
     assert not re.search(r"<(?:script|link|img|iframe|object|embed)\b[^>]*\b(?:src|href)\s*=", page)
     assert "@import" not in page and "url(" not in page
