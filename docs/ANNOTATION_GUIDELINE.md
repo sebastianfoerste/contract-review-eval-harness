@@ -56,7 +56,7 @@ review. Do not add a type for material that is present but unremarkable.
 Severity answers one question: **what happens if this goes unnoticed and the agreement
 is signed?**
 
-- `high` — the clause defeats a mandatory requirement, removes a right the counterparty
+- `high` — the clause defeats a mandatory requirement, removes a right the client
   cannot practically recover, or exposes the client to an uncapped or unquantified
   liability. A regulator, court, or auditor would treat it as a defect, not a
   negotiating position.
