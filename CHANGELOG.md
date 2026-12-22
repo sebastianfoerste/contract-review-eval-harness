@@ -111,6 +111,7 @@ The Python package version for v0.7.0-rc1 is `0.7.0rc1` (PEP 440).
 ### Security
 
 - The composite action (`action.yml`) and both workflows pin every third-party action to a full commit SHA, with the release in a comment. CI and Pages install a fixed uv version, CI installs from `uv.lock` with `--locked`, and CI's token is read-only by default. CI also runs `uv lock --check` before installing, so a lockfile out of date with `pyproject.toml` fails a named step. `.github/dependabot.yml` proposes weekly updates for the actions and `uv.lock`, and `tests/test_ci_config.py` rejects an unpinned action.
+- The web bench builds with postcss 8.5.35. Next.js 15 pins postcss 8.4.31, which GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849, GHSA-qx2v-qp2m-jg93 and GHSA-fxqj-rqcc-2cmp cover, so `package.json` overrides that one dependency until the installed Next.js asks for postcss 8.5.23 or later. Next.js uses postcss only while it builds the bench, on the stylesheet in this repository, and the generated CSS is byte-identical under both versions.
 
 ## [0.7.0-rc1] - 2026-09-03
 

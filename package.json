@@ -23,5 +23,11 @@
     "@types/react-dom": "^19.2.3",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"
+  },
+  "//overrides": "next 15 pins postcss 8.4.31, which GHSA-6g55-p6wh-862q, GHSA-r28c-9q8g-f849, GHSA-qx2v-qp2m-jg93 and GHSA-fxqj-rqcc-2cmp cover. Remove both keys once the installed next asks for postcss 8.5.23 or later.",
+  "overrides": {
+    "next": {
+      "postcss": "8.5.35"
+    }
   }
 }
