@@ -169,7 +169,7 @@ resolved to the first hit, because the wrong span scores silently as a different
 Assign a severity only where you would flag the clause to the client. Leave `risk`
 null otherwise; a document where everything is flagged is not a review.
 
-- `high`: the clause defeats a mandatory requirement, removes a right the counterparty
+- `high`: the clause defeats a mandatory requirement, removes a right the client
   cannot practically recover, or creates unquantified exposure. A regulator, court or
   auditor would treat it as a defect rather than a negotiating position.
 - `medium`: materially worse than the market position and worth negotiating, but a
@@ -263,14 +263,29 @@ LEDGER_CORRECTIONS: tuple[tuple[str, str], ...] = (
 )
 
 
+# The same record for `ANNOTATOR_GUIDELINE.md`. tests/test_annotation_pack_guideline.py
+# checks that _annotator_guideline() is the sent file plus exactly these replacements.
+GUIDELINE_CORRECTIONS: tuple[tuple[str, str], ...] = (
+    # The example quoted words that are not in the NDA.
+    ('nda "Recipient shall not disclose"', 'nda "Northwind Materials GmbH"'),
+    # Severity is judged for the client, the party each template's `review_context` names.
+    # As sent, one criterion for `high` turned on a right of the counterparty. The owner
+    # decided for the client on 2026-12-22.
+    (
+        "removes a right the counterparty\n  cannot practically recover",
+        "removes a right the client\n  cannot practically recover",
+    ),
+)
+
+
 # The same record for `offsets.py`, which the pack carries as a copy of
 # scripts/pack_offsets_helper.py. As sent, it returned a quote that stands once on a
 # single line even when the same words stand elsewhere over a line break, so it could give
 # the offsets of the wrong clause without saying so. tests/test_pack_offsets_helper.py
 # checks that the helper is the sent file plus exactly these replacements.
 OFFSETS_CORRECTIONS: tuple[tuple[str, str], ...] = (
-    # The example quoted words that are not in the NDA. The guideline text above has the
-    # new example too; the sent ANNOTATOR_GUIDELINE.md keeps the old one.
+    # The example quoted words that are not in the NDA. GUIDELINE_CORRECTIONS records the
+    # same change to the guideline.
     ('nda "Recipient shall not disclose"', 'nda "Northwind Materials GmbH"'),
     (
         """\
