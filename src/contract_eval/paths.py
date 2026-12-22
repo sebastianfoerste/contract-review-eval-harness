@@ -25,6 +25,7 @@ from pathlib import Path
 CASE_DIRECTORIES: tuple[str, ...] = ("data", "expected", "fixtures")
 CAMPAIGN_FILE = "robustness/campaign.v1.json"
 DRAFTS_DIRECTORY = "annotations/drafts"
+REDLINES_DIRECTORY = "redlines"
 BUNDLE_DIRECTORY = "_bundled"
 
 
@@ -41,6 +42,11 @@ def gold_file(case: str) -> str:
 def fixture_file(case: str) -> str:
     """The deterministic stub output, relative to the case root."""
     return f"fixtures/{case}_stub.json"
+
+
+def redline_gold_file(case: str) -> str:
+    """The gold redlines for the redline scorer, relative to the case root."""
+    return f"{REDLINES_DIRECTORY}/{case}.json"
 
 
 def is_case_root(path: Path) -> bool:

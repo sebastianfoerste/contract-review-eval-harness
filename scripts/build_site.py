@@ -335,14 +335,39 @@ def _title(contract: str) -> str:
     return heading[2:].replace("(SYNTHETIC)", "").strip()
 
 
+# A review that names a risk correctly but quotes the clause only up to the qualifier
+# that makes it a risk, and so rates it too low. Only where the omitted words decide the
+# severity: the DPA's one qualifier repeats Art. 28(3)(a) GDPR and decides nothing.
+HIDDEN_EXCEPTION: dict[str, dict[str, str]] = {
+    "nda": {
+        "clause_type": "permitted_disclosure",
+        "quote": "The Receiving Party may disclose Confidential Information where disclosure is required by law, "
+                 "court order, or a competent regulatory authority",
+        "severity": "low",
+        "rationale": "A standard carve-out for disclosure that law, a court or a regulator compels.",
+    },
+    "saas": {
+        "clause_type": "auto_renewal",
+        "quote": "This Agreement renews automatically for successive twelve (12) month terms",
+        "severity": "low",
+        "rationale": "A standard annual renewal.",
+    },
+}
+
+
 def playground_samples(root: Path = ROOT) -> dict:
-    """The bundled contracts and three example reviews per case, one per decision.
+    """The bundled contracts and the example reviews per case.
 
     `stub` is the deliberately imperfect fixture, which the policy rejects for its
     fabricated citation. `grounded` drops every ungrounded citation from it, which
     leaves the review items for a human. `answer_key` restates the answer set as a
     review, quoting each clause anchor, and is the only one eligible for a pilot.
+    `one_word` is the answer key quoting only "the" for every clause: policy v2 made it
+    pilot eligible, the current policy rejects it. `hidden_exception`, where a case has
+    one, quotes a clause only up to the qualifier that makes it a risk. A case with gold
+    redlines also carries three example redline sets for the redline bench.
     """
+    from contract_eval.redline import RedlineEdit, RedlineReview, has_gold_redlines, load_gold_redlines
     from contract_eval import paths
     from contract_eval.api import load_case
     from contract_eval.cases import ALL_CASES
@@ -372,6 +397,38 @@ def playground_samples(root: Path = ROOT) -> dict:
             ],
             "abstentions": [],
         }
+        one_word = {**answer_key, "citations": [{"quote": "the", "clause_type": clause} for clause in expected.clause_types]}
+        reviews = {"stub": stub, "grounded": grounded, "answer_key": answer_key, "one_word": one_word}
+        hidden = HIDDEN_EXCEPTION.get(name)
+        if hidden:
+            clause = hidden["clause_type"]
+            reviews["hidden_exception"] = {
+                **answer_key,
+                "risk_flags": [
+                    {**flag, "severity": hidden["severity"], "rationale": hidden["rationale"]}
+                    if flag["clause_type"] == clause else flag
+                    for flag in answer_key["risk_flags"]
+                ],
+                "citations": [
+                    {"quote": hidden["quote"], "clause_type": clause} if citation["clause_type"] == clause else citation
+                    for citation in answer_key["citations"]
+                ],
+            }
+        redlines = None
+        if has_gold_redlines(name, root=root):
+            gold = load_gold_redlines(name, root=root)
+            redlines = {
+                "status": gold.status,
+                "examples": {
+                    "gold": RedlineReview(redlines=[
+                        RedlineEdit(clause_type=clause, revised=spec.gold) for clause, spec in gold.clauses.items()
+                    ]).model_dump(),
+                    **{
+                        example: json.loads((root / "redlines" / "examples" / f"{name}_{example}.json").read_text(encoding="utf-8"))
+                        for example in ("heavy", "risk_open")
+                    },
+                },
+            }
         context = expected.review_context
         cases[name] = {
             "title": _title(case.source_text),
@@ -379,7 +436,8 @@ def playground_samples(root: Path = ROOT) -> dict:
             "context": context.model_dump() if context else None,
             "clause_count": len(expected.clause_types),
             "risk_count": len(expected.risk_flags),
-            "reviews": {"stub": stub, "grounded": grounded, "answer_key": answer_key},
+            "reviews": reviews,
+            "redlines": redlines,
         }
     return {"cases": cases}
 

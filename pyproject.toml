@@ -73,6 +73,7 @@ packages = ["src/contract_eval"]
 "fixtures" = "contract_eval/_bundled/fixtures"
 "robustness/campaign.v1.json" = "contract_eval/_bundled/robustness/campaign.v1.json"
 "annotations/drafts" = "contract_eval/_bundled/annotations/drafts"
+"redlines" = "contract_eval/_bundled/redlines"
 
 [tool.hatch.build.targets.sdist]
 # Anchored patterns: a bare "data" would also match candidates/data.
@@ -83,6 +84,7 @@ include = [
     "/fixtures",
     "/robustness/campaign.v1.json",
     "/annotations/drafts",
+    "/redlines",
     "/README.md",
     "/LICENSE",
 ]

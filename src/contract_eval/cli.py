@@ -371,6 +371,72 @@ def score(
     return result.to_dict()
 
 
+def redline(review: Path, *, case: str) -> dict:
+    """Score a redline JSON against a bundled case's gold redlines."""
+    from pydantic import ValidationError
+
+    from contract_eval.api import load_case
+    from contract_eval.redline import RedlineReview, load_gold_redlines, score_redlines
+
+    try:
+        target = load_case(case)
+        gold = load_gold_redlines(case)
+        edits = RedlineReview.model_validate_json(review.read_text(encoding="utf-8"))
+    except ValidationError as exc:
+        raise ScoreInputError(
+            f"{review} is not a redline JSON (see schemas/redline-review.schema.json):\n{exc}"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+    return score_redlines(target.source_text, target.expected.clause_anchors, gold, edits)
+
+
+def redline_exit_code(decision: str, fail_on: str = "risk-open") -> int:
+    """1 when a risk stays open; with --fail-on needs-edit, also when edits are too heavy."""
+    failing = {"RISK_OPEN"} if fail_on == "risk-open" else {"RISK_OPEN", "NEEDS_EDIT"}
+    return 1 if decision in failing else 0
+
+
+def quote_check(review: Path, *, case: str) -> list[dict]:
+    """The exceptions and conditions a review's quotations stop short of. Diagnostic only."""
+    from pydantic import ValidationError
+
+    from contract_eval.api import load_case, load_review
+    from contract_eval.quote_context import omitted_qualifiers
+
+    try:
+        target = load_case(case)
+        parsed, _ = load_review(review)
+    except ValidationError as exc:
+        raise ScoreInputError(
+            f"{review} is not a plain review JSON (see schemas/review-output.schema.json):\n{exc}"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+    return [item.to_dict() for item in omitted_qualifiers(target.source_text, parsed.citations)]
+
+
+def render_quote_check(case: str, items: list[dict]) -> str:
+    lines = [f"# Quote context: {case}", ""]
+    if not items:
+        return "\n".join([*lines, "No grounded quotation stops short of an exception or condition.", ""])
+    lines += [
+        "Each row is a grounded quotation that leaves out a qualifier in the same sentence, or "
+        "one that opens the next sentence. A diagnostic: read the clause again; the release "
+        "decision does not change.", "",
+        "| # | Clause | Marker | Where | Quotation | Context |",
+        "| ---: | --- | --- | --- | --- | --- |",
+    ]
+    for item in items:
+        quote = item["quote"].replace("|", "\\|")
+        excerpt = item["excerpt"].replace("|", "\\|")
+        lines.append(
+            f"| {item['citation_index']} | {item['clause_type']} | {item['marker']} | {item['position']} "
+            f"| {quote} | {excerpt} |"
+        )
+    return "\n".join([*lines, ""])
+
+
 def score_exit_code(decision: str, fail_on: str = "reject") -> int:
     """1 when the decision fails the gate: REJECT always, human review on request."""
     failing = {"REJECT"} if fail_on == "reject" else {"REJECT", "HUMAN_REVIEW_REQUIRED"}
@@ -565,6 +631,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="lowest decision that exits 1 (default: reject)",
     )
 
+    rl = sub.add_parser(
+        "redline",
+        help="score a review's redlines against a bundled case's gold redlines",
+        description=(
+            "Score redline JSON (schemas/redline-review.schema.json) against the case's gold "
+            "redlines: risk closed, edit footprint, defined terms, obligation words, collateral "
+            "edits. Exit status: 0 no open risk, 1 RISK_OPEN (or NEEDS_EDIT with --fail-on "
+            "needs-edit), 2 unreadable input."
+        ),
+    )
+    rl.add_argument("redlines", type=Path, help="redline JSON: one revised clause per edit")
+    rl.add_argument("--case", required=True, help="bundled case with gold redlines")
+    rl.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
+    rl.add_argument("--out", default=None, type=Path, help="also write redline-<case>.md and .json here")
+    rl.add_argument(
+        "--fail-on", default="risk-open", choices=["risk-open", "needs-edit"],
+        help="lowest decision that exits 1 (default: risk-open)",
+    )
+
+    qc = sub.add_parser(
+        "quote-check",
+        help="list the exceptions and conditions a review's quotations stop short of",
+        description=(
+            "Diagnostic: for each grounded quotation, report any exception or condition in the "
+            "same sentence, or opening the next one, that the quotation leaves out. It never "
+            "changes the release decision."
+        ),
+    )
+    qc.add_argument("review", type=Path, help="review JSON produced by the tool under test")
+    qc.add_argument("--case", required=True, help=f"bundled case: {', '.join(ALL_CASES)}")
+    qc.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
+
     dev = sub.add_parser(
         "dev",
         help="maintainer commands: verification, reference evidence, obligations, matters",
@@ -737,6 +835,36 @@ def main(argv: list[str] | None = None) -> None:
         if code:
             sys.exit(code)
 
+    elif args.cmd == "redline":
+        from contract_eval.redline import render_redline
+
+        try:
+            result = redline(args.redlines, case=args.case)
+        except ScoreInputError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        markdown = render_redline(result)
+        encoded_result = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+        if args.out:
+            args.out.mkdir(parents=True, exist_ok=True)
+            for suffix, text in (("md", markdown), ("json", encoded_result)):
+                path = args.out / f"redline-{result['case']}.{suffix}"
+                path.write_text(text, encoding="utf-8")
+                print(f"wrote {path}", file=sys.stderr)
+        print(markdown if args.format == "markdown" else encoded_result, end="")
+        code = redline_exit_code(result["decision"], args.fail_on)
+        if code:
+            sys.exit(code)
+    elif args.cmd == "quote-check":
+        try:
+            items = quote_check(args.review, case=args.case)
+        except ScoreInputError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        if args.format == "json":
+            print(json.dumps(items, indent=2, ensure_ascii=False))
+        else:
+            print(render_quote_check(args.case, items), end="")
 
 if __name__ == "__main__":
     main()

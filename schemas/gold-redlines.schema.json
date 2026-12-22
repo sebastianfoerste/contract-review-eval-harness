@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/sebastianfoerste/contract-review-eval-harness/main/schemas/gold-redlines.schema.json",
+  "$comment": "Also enforced when the redlines are scored: every clause named here must be located in the contract by the case's clause anchors.",
+  "$defs": {
+    "GoldRedline": {
+      "description": "The redline the answer set's author would send for one clause.",
+      "properties": {
+        "gold": {
+          "description": "The clause as the author would send it back, in full.",
+          "title": "Gold",
+          "type": "string"
+        },
+        "mode": {
+          "default": "surgical",
+          "description": "surgical: minimal edit inside the clause; fallback: swap in this approved clause.",
+          "enum": [
+            "surgical",
+            "fallback"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "must_include": {
+          "description": "Phrases the fix must contain; 'notice|notify' accepts either alternative.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Must Include",
+          "type": "array"
+        },
+        "must_remove": {
+          "description": "Phrases the fix must remove; with alternatives, every one must be gone.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Must Remove",
+          "type": "array"
+        },
+        "max_diff_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Footprint limit; defaults to the gold ratio plus the slack.",
+          "title": "Max Diff Ratio"
+        },
+        "rationale": {
+          "default": "",
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "gold"
+      ],
+      "title": "GoldRedline",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "case": {
+      "title": "Case",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "reviewed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "comment": {
+      "default": "",
+      "title": "Comment",
+      "type": "string"
+    },
+    "clauses": {
+      "additionalProperties": {
+        "$ref": "#/$defs/GoldRedline"
+      },
+      "title": "Clauses",
+      "type": "object"
+    }
+  },
+  "required": [
+    "case",
+    "status",
+    "clauses"
+  ],
+  "title": "GoldRedlines",
+  "type": "object"
+}
