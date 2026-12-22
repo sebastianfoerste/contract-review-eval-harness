@@ -78,8 +78,9 @@ rationales, all model output, all scores, and the maintainer's own annotation gu
 which discusses scoring and would leak both the metric surface and the first annotator's
 approach. The pack ships a purpose-written annotator guideline instead.
 
-`tests/test_annotation_pack.py` asserts that none of that content appears inside the
-pack directory.
+`tests/test_annotation_pack.py` searches the pack directory for the opening words of each
+rationale, the quoted alias names and a few score markers, and checks that the templates
+hold no obligations. It does not catch every form in which withheld content could appear.
 
 **That is a narrower property than blindness.** This repository is public, and
 `annotations/pack/` sits one directory from `annotations/drafts/` and `expected/`. The
@@ -105,11 +106,12 @@ adjudication completes.
 
 The evidence-bound scorer and policy v3 are implemented and tested, but
 `evaluate_v3` raises `GoldNotAdjudicated` for any gold set whose
-`annotation_status` is not `frozen` and whose `adjudication_status` is not
+`annotation_status` is not `frozen` or whose `adjudication_status` is not
 `complete`. Every committed candidate set fails that check, and a test asserts it on
 the real files.
 
-The refusal is the feature. Policy v3 is stricter than v2: it requires perfect
+The refusal is the feature. Policy v3 is stricter than v2, although it does not yet
+carry the three-word citation floor that v2.1 added: it requires perfect
 obligation precision and recall, perfect risk precision, recall and severity, and
 every finding bound to exactly one obligation by its own cited evidence. Running that
 against candidates derived by one annotator from that annotator's own earlier gold
@@ -135,14 +137,17 @@ set from reading as more settled than it is.
 
 Annotators are recorded by role label, not by personal name. A public repository is a
 permanent, searchable record, so no annotator's name belongs in it, and
-`tests/test_annotator_names.py` fails if either name reappears in a tracked file.
+`tests/test_annotator_names.py` fails if either name reappears outside the notices and
+metadata that name the maintainer. One annotation is an exception:
+`matters/northwind-saas/expected/round1.json` keeps its annotator's name until its next
+revision, and the test allows it there.
 
 Slot and label stay separate. `src/contract_eval/annotators.py` is the single registry
 of both labels; directory and file names key off the stable slot instead, so adding or
 replacing a reviewer never renames artifacts or breaks the comparison script.
 
 Recording who wrote what is not a substitute for blindness. Annotator B works from the
-bundle alone, and the limitation recorded below still applies to any statistic drawn
+bundle alone, and the limitation recorded above still applies to any statistic drawn
 from the comparison.
 
 ## When Annotator B returns
@@ -154,7 +159,7 @@ The processing side is built and tested; only the annotation itself is missing.
 
 That validates every returned offset against the contract, freezes the return's hash
 before comparing so the comparison cannot later be re-run against an edited file, and
-writes a ledger per case to `annotations/ledgers/`.
+writes a ledger per case to `annotations/reference-evidence/imported/ledgers/`.
 
 The pack as sent on 2026-09-06 put the annotator's name in each template's
 `annotator_id`; the repository copy has since been regenerated with the role label.

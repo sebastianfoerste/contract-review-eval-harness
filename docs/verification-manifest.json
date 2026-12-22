@@ -20,7 +20,7 @@
     },
     {
       "path": "examples/release-certificate.json",
-      "label": "Input-bound release certificate (schema v3, nine published decision inputs)"
+      "label": "Input-bound release certificate (schema v3, eleven published decision inputs)"
     },
     {
       "path": "examples/adversarial-robustness-report.json",
@@ -52,7 +52,7 @@
     },
     {
       "path": "robustness/campaign.v2.candidate.json",
-      "label": "Candidate obligation-keyed adversarial campaign, generated from the gold sets"
+      "label": "Candidate obligation-keyed adversarial campaign, generated from the candidate obligation drafts"
     }
   ],
   "validation_commands": [
@@ -82,6 +82,6 @@
     "no client contracts",
     "no external API call in the fixture benchmark",
     "no representation that a non-deterministic live run is a stable benchmark",
-    "no release eligibility without a passing certificate and robustness campaign"
+    "no release eligibility without meeting every requirement of the release policy"
   ]
 }

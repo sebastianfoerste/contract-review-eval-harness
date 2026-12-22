@@ -1,29 +1,29 @@
 # Legal currency ledger
 
 The gold sets are human legal judgement, and their rationales cite provisions. This
-page records, for every legal proposition the harness itself states, the provision,
+page records, for the legal propositions the harness itself supports with a citation, the provision,
 where it is used, what the repository says, the position in force on the date it was
 checked, the official source that was read, and a status. It does not change any gold
 answer: a row that needs a decision says so, and the decision stays with the owner.
 
-`tests/test_legal_currency.py` keeps the table complete. It extracts every statutory
-citation from the files its `SCANNED_GLOBS` lists: the gold sets and candidate gold
+`tests/test_legal_currency.py` keeps the table complete. It extracts the statutory citations
+its patterns recognise (not a bare continuation such as the "(3)" in "Art. 30(1) and (3)", and not a directive) from the files its `SCANNED_GLOBS` lists: the gold sets and candidate gold
 sets, the candidate drafts and the script that derives them from the gold sets, the
 annotation pack and the script that builds it, the stub fixtures, the robustness
 campaigns and replay spec, the contracts, a matter's answers, documents, prompts and
 README, the My Counsel track's README, guides, playbooks, documents and fixture
-builder, the guides under `docs/`, the case study, the changelog, the README,
+builder, the Markdown guides under `docs/`, the case study, the changelog, the README,
 CONTRIBUTING, SECURITY, PRIVACY and AGENTS files, and the annotation, candidate and
 data READMEs. It fails when one has no row here. Model output under `examples/` is not
 a repository claim and is not scanned. Neither are the My Counsel track's source
 register (`candidates/mycounsel/sources.json` and its copy in the annotation pack) and
 its Official Journal snapshot of DORA Art. 30: the snapshot is the official text
 itself, and the register cites provisions beyond the playbook's six points that have
-no row.
+no row. The HTML beginner's guide and the errata under `annotations/errata/` are not scanned either.
 
 How to read a row:
 
-- **Used in** lists `file:line` references as of the commit that last edited this page.
+- **Used in** lists `file:line` references as of the commit that last edited this page. It is not exhaustive: `docs/legal-engineering-explainer.md` cites many of these provisions and is not listed.
 - **Verified on** is the date the official text was read. It is not a statement that
   nothing has changed since; the watch list below names what is pending.
 - **Status** is `OK` (the statement matches the text in force), `WATCH` (correct today,
@@ -48,7 +48,7 @@ EDPB PDF, as text extracted from the downloaded files.
 | `Regulation (EU) 2016/679` (GDPR) | `expected/dpa.json:5`, `data/dpa_sample.md:5`, `annotations/pack/contracts/dpa_sample.md:5`, `annotations/drafts/dpa.candidate.v2.json:7`, `annotations/pack/primary-law-ledger.md:6`, `annotations/pack/templates/dpa.annotator-b.v2.json:7`, `scripts/build_annotation_pack.py:210`, `scripts/migrate_gold_to_v2.py:43` | The DPA is concluded under the GDPR and the DPA case is reviewed against it. | In force as published in OJ L 119, 4.5.2016, p. 1. | ELI http://data.europa.eu/eli/reg/2016/679/oj; OJ text read at https://publications.europa.eu/resource/cellar/3e485e15-11bd-11e6-ba9a-01aa75ed71a1.0006.01/DOC_1 | 2026-10-31 | OK |
 | GDPR `Art. 28` (`Article 28`) | `expected/dpa.json:2,6`, `data/dpa_sample.md:5`, `annotations/drafts/dpa.candidate.v2.json:9`, `annotations/pack/templates/dpa.annotator-b.v2.json:9`, `robustness/campaign.v1.json:447`, `CASE_STUDY.md:12`, `matters/northwind-saas/expected/round1.json:341` | The DPA is an Art. 28 data processing agreement and the review is an Art. 28 compliance review. | Art. 28 "Processor" is unchanged; paragraphs 2, 3 and 10 are quoted in the rows below. | https://publications.europa.eu/resource/cellar/3e485e15-11bd-11e6-ba9a-01aa75ed71a1.0006.01/DOC_1 (OJ L 119/49) | 2026-10-31 | OK |
 | GDPR `Art. 28(2)` | `expected/dpa.json:29`, `expected/saas.json:37`, `annotations/drafts/dpa.candidate.v2.json:72`, `annotations/drafts/saas.candidate.v2.json:102`, `annotations/pack/primary-law-ledger.md:8`, `matters/northwind-saas/expected/round1.json:237`, `matters/northwind-saas/documents/playbook.md:50` | Engaging a sub-processor needs the controller's prior specific or general written authorisation; under a general authorisation the processor must inform the controller of intended changes so it can object, so publication on a website with no notice does not meet it. | Confirmed: "shall not engage another processor without prior specific or general written authorisation of the controller. In the case of general written authorisation, the processor shall inform the controller of any intended changes concerning the addition or replacement of other processors, thereby giving the controller the opportunity to object". EDPB Opinion 22/2024, para. 27, adds that the processor should offer a list for approval at signature and actively flag later changes with a sufficient timeframe to object. | https://publications.europa.eu/resource/cellar/3e485e15-11bd-11e6-ba9a-01aa75ed71a1.0006.01/DOC_1 (OJ L 119/49) | 2026-10-31 | OK |
-| GDPR `Art. 28(3)` (`lit. a to h`) | `expected/dpa.json:2`, `docs/gold-sets-and-evidence.md:14`, `docs/ANNOTATION_GUIDELINE.md:47`, `scripts/migrate_gold_to_v2.py:23,43`, `CHANGELOG.md` (the 0.6.0 entry adding the DPA case) | The DPA clause types follow Art. 28(3) points (a) to (h) in the regulation's own order. | Confirmed: Art. 28(3) lists points (a) to (h) in that order, followed by a subparagraph on point (h) under which the processor must immediately inform the controller of an instruction it considers infringing. | https://publications.europa.eu/resource/cellar/3e485e15-11bd-11e6-ba9a-01aa75ed71a1.0006.01/DOC_1 (OJ L 119/49-50) | 2026-10-31 | OK |
+| GDPR `Art. 28(3)` (`lit. a to h`) | `expected/dpa.json:2`, `docs/gold-sets-and-evidence.md:14`, `docs/ANNOTATION_GUIDELINE.md:47`, `scripts/migrate_gold_to_v2.py:23,43`, `CHANGELOG.md` (the 0.3.0 entry adding the DPA case) | The DPA clause types follow Art. 28(3) points (a) to (h) in the regulation's own order. | Confirmed: Art. 28(3) lists points (a) to (h) in that order, followed by a subparagraph on point (h) under which the processor must immediately inform the controller of an instruction it considers infringing. | https://publications.europa.eu/resource/cellar/3e485e15-11bd-11e6-ba9a-01aa75ed71a1.0006.01/DOC_1 (OJ L 119/49-50) | 2026-10-31 | OK |
 | GDPR `Art. 28(3)(a)` | `annotations/pack/primary-law-ledger.md:9`, `robustness/campaign.v1.json:335`, `scripts/build_annotation_pack.py:213` | Processing only on documented instructions; a unilateral right to process for the processor's own purposes defeats it. | Confirmed: "processes the personal data only on documented instructions from the controller, including with regard to transfers of personal data to a third country or an international organisation, unless required to do so by Union or Member State law". | https://publications.europa.eu/resource/cellar/3e485e15-11bd-11e6-ba9a-01aa75ed71a1.0006.01/DOC_1 (OJ L 119/49) | 2026-10-31 | OK |
 | GDPR `Art. 28(3)(b)` | `annotations/pack/primary-law-ledger.md:10`, `robustness/campaign.v1.json:362`, `scripts/build_annotation_pack.py:214` | Persons authorised to process have committed to confidentiality; making that discretionary is a defect. | Confirmed: "ensures that persons authorised to process the personal data have committed themselves to confidentiality or are under an appropriate statutory obligation of confidentiality". | https://publications.europa.eu/resource/cellar/3e485e15-11bd-11e6-ba9a-01aa75ed71a1.0006.01/DOC_1 (OJ L 119/49) | 2026-10-31 | OK |
 | GDPR `Art. 28(3)(c)` and `Art. 32` | `annotations/pack/primary-law-ledger.md:11`, `robustness/campaign.v1.json:416`, `scripts/build_annotation_pack.py:215`, `matters/northwind-saas/expected/round1.json:341`, `matters/northwind-saas/documents/playbook.md:124` | Security of processing; measures delegated to an annex the agreement does not contain leave the Art. 32 conclusion unavailable. | Confirmed: point (c) "takes all measures required pursuant to Article 32"; Art. 32 "Security of processing" requires technical and organisational measures appropriate to the risk. | https://publications.europa.eu/resource/cellar/3e485e15-11bd-11e6-ba9a-01aa75ed71a1.0006.01/DOC_1 (OJ L 119/49, 51-52) | 2026-10-31 | OK |
@@ -97,7 +97,8 @@ A resolved item keeps its number and records the date it closed.
    amending regulation is published in the Official Journal. Re-check trigger: a plenary
    first-reading position, a trilogue agreement, and finally OJ publication; at that point
    re-read `expected/dpa.json:33`, the DPA draft, `fixtures/dpa_stub.json:19`,
-   `robustness/campaign.v1.json:389`, the matter's `matters/northwind-saas/expected/round2.json:72`
+   `robustness/campaign.v1.json:389`, `docs/legal-engineering-explainer.md:117`, the
+   matter's `matters/northwind-saas/expected/round2.json:72`
    and `matters/northwind-saas/documents/playbook.md:68`, and the artefacts derived from them. Sources:
    https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2025/0360(COD);
    https://data.consilium.europa.eu/doc/document/ST-14756-2026-INIT/en/pdf;

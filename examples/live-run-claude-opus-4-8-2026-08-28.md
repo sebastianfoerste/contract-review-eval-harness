@@ -27,7 +27,8 @@ preserved raw output, in the 2026-09-01 record.
 
 ## What changed as a result
 
-Raw adapter output is now preserved and hashed under `examples/raw-output/`, and every
-scored run emits `run-provenance.json` recording the output generation time separately
+The raw adapter output of the 2026-09-01 run is preserved and hashed under
+`examples/raw-output/`; `evaluate --live` itself still discards the raw output. Every
+`evaluate` run emits `run-provenance.json` recording the output generation time separately
 from the scoring time, the scorer version, and digests of the gold sets and source
 contracts. A re-scoring can no longer be presented as a model comparison.

@@ -44,9 +44,9 @@ make candidate-check
 The recorder refuses to overwrite an earlier attempt. Other arguments are
 `changed` or `injection` and `dora`. Regenerating a recording changes its start
 time, elapsed time and source-revision metadata. Fixture generation is
-deterministic. The exact original bytes, paragraph anchors, playbook text,
-business instructions, prompt version, code revision and dirty-tree state are
-retained. Errors and refusals remain attempts. Provider error text is excluded.
+deterministic. A recording keeps the SHA-256 of the original file, the paragraph
+texts with their anchors, playbook text, business instructions, prompt version,
+code revision and dirty-tree state. Errors and refusals remain attempts. Provider error text is excluded.
 
 ## What one recording is scored on
 
@@ -68,8 +68,8 @@ retained. Errors and refusals remain attempts. Provider error text is excluded.
   the finding is matchable under the three points above. A repeated finding
   matches once; every finding that does not match is a false positive. An
   attempt without output finds nothing, so every expected issue is a false
-  negative. An entry-level companion figure asks only whether an entry was
-  raised anywhere.
+  negative. An entry-level companion figure asks only whether a
+  matchable finding raised an entry, whatever the place.
 
 Matching cannot establish a correct legal explanation or amendment. Severity
 accuracy and complete clause coverage are unavailable because the native output
@@ -275,7 +275,7 @@ What each step freezes or refuses:
   that changed or disappeared; an unregistered or unplanned attempt file; the same
   recording or the same provider request in two slots; and a changed corpus or
   reference. For a LIVE experiment it reads the ledger and also refuses an arm
-  without a reservation, a reservation that differs from the bound one, an arm
+  that has attempts but no reservation, a reservation that differs from the bound one, an arm
   whose definition changed after the reservation, an attempt that started before
   the reservation or on a price older than the ledger allows, a voided
   reservation with attempts, and attempts registered after settlement. A

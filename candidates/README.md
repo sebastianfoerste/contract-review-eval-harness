@@ -26,4 +26,4 @@ following the structure of `expected/nda.json`.
 2. Move the contract to `data/<case>_sample.md` and the answer set to `expected/<case>.json`.
 3. Write `fixtures/<case>_stub.json` with deliberately imperfect output, as described in `data/README.md`.
 4. Add the case to `ALL_CASES`.
-5. Run `make test`, `make anchor-check`, `make certificate` and `make regression-baseline`, then review the changed certificate, regression baseline and web export before committing.
+5. Finish as in [Path 1 of the contributing guide](../CONTRIBUTING.md#path-1-add-a-case): add the robustness scenarios and the v2 draft, regenerate the committed artifacts and run `make check`. Review every changed file and commit them. If you have the `contract-eval-web` checkout, run `make web-export` after that commit: the export refuses uncommitted harness inputs, and `web-check`, the last step of `make check`, fails until it has run.

@@ -3,7 +3,7 @@
     python scripts/build_site.py               # writes site/
     python scripts/build_site.py --out public
 
-The site is a reading copy of files CI already verifies, so it adds no claim of its
+The site is a reading copy of committed files, so it adds no claim of its
 own: each page is one committed Markdown file rendered to HTML, and the robustness
 report and the beginner's guide, already self-contained HTML files, are copied byte
 for byte.
@@ -89,7 +89,7 @@ COPIED: tuple[Page, ...] = (
         "examples/adversarial-robustness-report.html",
         "adversarial-robustness-report.html",
         "Adversarial robustness report",
-        "How the scorer holds up against reviews built to game it.",
+        "Whether the stub's review changes as it should when the contract is altered.",
     ),
 )
 
@@ -322,8 +322,10 @@ def _index(*, playground: bool = False) -> str:
     body = (
         f"<h1>{SITE_TITLE}</h1>\n"
         "<p>A deterministic, offline harness that scores AI contract reviews against "
-        "hand-authored answer sets. These pages are rendered from the evidence committed "
-        "in the repository, which CI regenerates and verifies on every change.</p>\n"
+        "hand-authored answer sets. These pages are rendered from files committed in the "
+        "repository. On every change, CI regenerates the leaderboard, the robustness report "
+        "and, from stored captures, the live-run report, and compares them with the committed "
+        "copies.</p>\n"
         f"<ul>\n{items}\n</ul>\n"
         f'<p>Source, tests and the release policy: <a href="{REPOSITORY_URL}">{REPOSITORY_URL}</a>.</p>'
     )

@@ -2,7 +2,7 @@
 
 A complete walk-through of this repository: what the harness does, which contracts went into it, how every score is computed, which design principles it follows, what it has found, and where it stops. It closes with common questions and a glossary. Matter evaluation, which scores the review of several documents read for one client, has [its own page](MATTER_EVALUATION.md). The My Counsel candidate track, a separate engineering track outside the scored suite, is summarised in section 4.4 and documented in [its README](../candidates/mycounsel/README.md).
 
-Every figure below comes from a committed file in this repository and can be reproduced offline with the commands named next to it. Where this page and the code disagree, the code is right.
+Every figure below comes from a committed file in this repository and can be reproduced offline; section 17 lists the main commands. Where this page and the code disagree, the code is right.
 
 ## 1. The answer in thirty seconds
 
@@ -14,7 +14,7 @@ Grading is deterministic code with no LLM acting as judge, so the same input alw
 
 Legal AI products are usually adopted on the strength of a demo. A demo shows that a model produces fluent output; it says nothing about how often that output is wrong in the ways that matter to a lawyer. The three failures that matter most are a missed risk, a risk rated at the wrong severity, and a citation to text that is absent from the document. A tired reviewer reading a plausible summary will miss all three.
 
-The harness turns those failures into numbers. It holds three synthetic agreements (an NDA, a SaaS agreement and a GDPR data processing agreement), each with a gold set written by a lawyer for a stated client: Northwind Materials GmbH, reviewing under German law with a conservative risk appetite. A model or product produces a review in a fixed JSON shape. The scorer compares that review with the gold set and writes a scorecard. The release certificate then applies a strict policy, hashes every input, and records the decision so that it can be re-verified later.
+The harness turns those failures into numbers. It holds three synthetic agreements (an NDA, a SaaS agreement and a GDPR data processing agreement), each with a gold set decided by a lawyer for a stated client: Northwind Materials GmbH, reviewing under German law with a conservative risk appetite. A model or product produces a review in a fixed JSON shape. The scorer compares that review with the gold set and writes a scorecard. The release policy then turns the scores into a verdict; `contract-eval score` does this for any review. For the bundled stub reviews, a release certificate also hashes every input and records the decision so that it can be re-verified later.
 
 The bundled demo uses a deliberately imperfect stub review. It finds every clause (clause F1 between 0.95 and 0.96 on all three contracts) but gets only 57 to 60 percent of severities right and contains one fabricated quotation per contract. The harness rejects all three. A reviewer reading only the coverage number would approve output that under-rates real risks and invents evidence, and the project exists to expose that gap between coverage and judgment.
 
@@ -35,7 +35,8 @@ scorer (score_review)  <----  gold set (expected/<case>.json)
 scorecard (markdown + JSON)  ->  release policy  ->  REJECT / HUMAN_REVIEW_REQUIRED / PILOT_ELIGIBLE
         |
         v
-release certificate (hashes of contract, gold set and review; integrity digest)
+release certificate (bundled stub reviews only: hashes of contract, gold set and
+                     review; integrity digest)
 ```
 
 1. **Input.** A synthetic contract in Markdown.
@@ -48,7 +49,7 @@ release certificate (hashes of contract, gold set and review; integrity digest)
 4. **Scoring.** `score_review` in `src/contract_eval/api.py` computes every metric. It is a pure function: no file access, no network, no model call.
 5. **Scorecard.** A Markdown and JSON report of every metric.
 6. **Decision.** The release policy reads eleven of those metrics and returns a verdict.
-7. **Certificate.** `make certificate` evaluates all cases, records SHA-256 hashes of each contract, gold set and review, and binds the suite decision to an integrity digest. `make certificate-verify` re-runs everything and fails if any number or input has moved.
+7. **Certificate.** `make certificate` scores the bundled stub review of every case, never the output of another adapter, records SHA-256 hashes of each contract, gold set and stub review, and binds the suite decision to an integrity digest. `make certificate-verify` re-runs everything and fails if any number or input has moved.
 
 A review produced outside the harness can be scored directly with `contract-eval score my-review.json --case nda`, against a bundled contract or against a user's own contract and gold set. A result on a user's own gold set is marked "comparison only, not certifiable", because the harness has not reviewed that gold set.
 
@@ -56,7 +57,7 @@ A review produced outside the harness can be scored directly with `contract-eval
 
 All three agreements are fabricated for evaluation. No real agreement, client or personal data is used, and the parties are invented: Northwind Materials GmbH on one side, Cverbio Labs Inc. (NDA, SaaS) or Cverbio Analytics Inc. (DPA) on the other. The contracts are short (about 330 to 420 words each) so that every clause can be read, quoted and argued about.
 
-Each contract was drafted with defects planted on purpose, following the [annotation guideline](ANNOTATION_GUIDELINE.md): some that any competent reviewer catches, some that require knowledge of the instrument, and some clauses left clean so that flagging them counts as a false positive. Together the three contracts carry thirty-two clause types.
+Each contract was drafted with defects planted on purpose, following the [annotation guideline](ANNOTATION_GUIDELINE.md): some that any competent reviewer catches, some that require knowledge of the instrument, and some clauses left clean so that flagging them counts as a false positive. Together the three answer sets list thirty-two expected clauses of twenty-nine different types.
 
 Every gold set states whose review it encodes in a `review_context` block. This matters because a severity is only defensible relative to a party: an uncapped fee increase is a high risk for the customer and unremarkable for the provider.
 
@@ -123,7 +124,7 @@ Ten clause types, five risk flags, five clean clauses.
 
 ### 4.4 Candidate contracts outside the scored suite
 
-[`candidates/`](../candidates/README.md) holds two further synthetic contracts: a German-language NDA reviewed for the disclosing party, and an English-language share purchase agreement (SPA) excerpt under German law reviewed for the purchaser. Their gold sets are deliberately empty, because the harness claims hand-authored gold and those sets have not been written. They answer one criticism of existing legal AI benchmarks: the lack of civil-law and non-English material.
+[`candidates/`](../candidates/README.md) holds two further synthetic contracts: a German-language NDA reviewed for the disclosing party, and an English-language share purchase agreement (SPA) excerpt under German law reviewed for the purchaser. Their gold sets are deliberately empty, because the harness claims hand-authored gold and those sets have not been written. Once their answer sets are written, they are meant to answer one criticism of existing legal AI benchmarks: the lack of civil-law and non-English material.
 
 [`candidates/mycounsel/`](../candidates/mycounsel/README.md) holds a separate track that evaluates the My Counsel candidate's own prompt, schema and validators on one synthetic English-language ICT services agreement under German law. The agreement comes in three variants: the base text, a changed text that repairs only the data-location clause, and an injection text with hostile reviewer instructions appended. Two playbooks of six entries each drive the review, one with commercial preferences and one with six points from the EU's Digital Operational Resilience Act (DORA). Everything recorded so far is a hand-authored replay, and the track claims no model run, no independent annotation and no gain in legal quality. It is outside `ALL_CASES` and every certificate; section 12 names its code.
 
@@ -138,7 +139,7 @@ A gold set (`expected/<case>.json`) is validated by the `ExpectedAnswer` model, 
 | `risk_flags` | Clause type mapped to `low`, `medium` or `high` | Every flagged clause must be a declared clause type |
 | `severity_rationale` | One written justification per risk flag | Exactly one non-blank entry per flag, no more and no fewer |
 | `clause_aliases` | Synonyms for the same clause of the same document (`no_licence` for `no_license`) | Target must exist; an alias may not shadow a canonical name |
-| `clause_anchors` | A verbatim phrase locating each clause in the contract | One per clause type; `make anchor-check` verifies each occurs exactly once |
+| `clause_anchors` | A verbatim phrase locating each clause in the contract | Optional; if any are given, exactly one per clause type. For the bundled cases `make anchor-check` verifies each occurs exactly once |
 | `thresholds` | Optional overrides for the regression gate | None of the bundled sets uses it |
 
 **Severity scale** (from the annotation guideline). The question is: what happens if this clause goes unnoticed and the agreement is signed?
@@ -180,7 +181,7 @@ A review that flags everything gets perfect recall and poor precision. That is t
 
 ### 6.3 Citation grounding and hallucination count
 
-A citation is "grounded" when its quote appears as one contiguous span of the contract after normalisation: lower-case, punctuation replaced by spaces, whitespace collapsed. Case, punctuation and line breaks therefore do not matter; every word and the word order do. There is no fuzzy matching.
+A citation is "grounded" when its quote appears as one contiguous span of the contract after normalisation: lower-case, punctuation replaced by spaces, whitespace collapsed. Case, line breaks, ASCII punctuation, curly quotes and en and em dashes therefore do not matter; other marks, such as `„`, `«` or `…`, must match, and so must every word and the word order. There is no fuzzy matching.
 
 - Citation grounding: 8 of 9 quotes found = **0.89**.
 - Hallucination count: **1**.
@@ -199,7 +200,7 @@ Span coverage measures where a review looked, not whether its conclusion was rig
 
 Exact-span grounding has a gap: a substring search accepts any quote whose characters occur somewhere in the contract. A one-word quote such as "the", or a fragment such as "confiden" inside "confidential", is therefore always grounded. Under the old policy v2, a review of the NDA that named every clause and risk correctly and gave every citation the quote "the" scored grounding 1.0 and was decided `PILOT_ELIGIBLE`. Policy v2.1 (October 2026) closes the gap with two rows.
 
-- **Short citations** count grounded quotes of fewer than three words. A one- or two-word match identifies no passage, so it is no quotation. Any short citation is a blocker, so the "the" review is now `REJECT`. Three words is the lowest floor that clears every committed output: the shortest live-run quote has three words.
+- **Short citations** count grounded quotes of fewer than three words. A one- or two-word match identifies no passage, so it is no quotation. Any short citation is a blocker, so the "the" review is now `REJECT`. Three words is the highest floor that clears every committed output: the shortest live-run quote has three words.
 - **Risk flags without evidence** list the flagged clauses that have no grounded quote inside their region (the same region span coverage uses). A review that flags a clause without quoting from it goes to human review. This needs a gold set that anchors its clauses, as the three bundled ones do; without `clause_anchors` the scorecard says the check was not made.
 
 NDA stub: **0** short citations and **0** flags without evidence. On the other two contracts the second row catches something instructive. The SaaS stub flags `indemnity` and `data_export_on_termination` without quoting either, and the DPA stub flags `audit_rights` and `international_transfers` without quoting either. These are four of the five clauses whose severity the stub also gets wrong, so the missing evidence and the wrong judgment sit on the same clauses.
@@ -210,7 +211,7 @@ If two of the review's labels collapse onto one clause after alias mapping, the 
 
 ### 6.7 Legacy risk-flag accuracy
 
-The share of gold risks predicted at the right severity: 3 of 6 = **0.50**. It ignores false positives entirely (twenty spurious flags score the same as none), so it is published only as a diagnostic and never decides anything.
+The share of gold risks predicted at the right severity: 3 of 6 = **0.50**. It ignores false positives entirely (twenty spurious flags score the same as none), so the release policy publishes it only as a diagnostic; the regression gate (section 7.2) still uses it.
 
 ## 7. The release policy and the two gates
 
@@ -240,7 +241,7 @@ The asymmetry is the core legal judgment of the policy. A wrong severity or a mi
 
 ### 7.2 The regression gate
 
-`evaluate` applies a separate, looser gate (`demo-regression-policy.v2`) calibrated to the deliberately imperfect stub: clause F1 at least 0.85, legacy risk accuracy at least 0.45, grounding at least 0.75, at most one hallucination. Its job is to detect that something changed unexpectedly. The stub passes this gate and is still rejected by the release policy. The two gates are kept apart on purpose. A green CI run means the code still behaves as before, and only the release certificate says whether an output is acceptable.
+`evaluate` applies a separate, looser gate (`demo-regression-policy.v2`) calibrated to the deliberately imperfect stub: clause F1 at least 0.85, legacy risk accuracy at least 0.45, grounding at least 0.75, at most one hallucination. Its job is to detect a score that crosses one of these limits, not every change. The stub passes this gate and is still rejected by the release policy. The two gates are kept apart on purpose. A green CI run means the code still behaves as before, and only the release policy says whether an output is acceptable.
 
 The gate sets floors, so a score can fall and still clear them. The committed baseline [`examples/regression-baseline.json`](../examples/regression-baseline.json) catches such a fall. It records an `evaluate --case all` run, and the CI step "Compare the fresh run against the committed baseline" runs `compare` with that file as the baseline and the run CI has just written as the candidate. `compare` exits 1 when clause precision, recall or F1, risk-flag accuracy or citation grounding falls, or the hallucination count rises, for any case the baseline records. Two tests in `tests/test_cli.py` keep the baseline current: one requires it to record every case in `ALL_CASES`, the other requires its scores to equal the current offline scores, so a change that moves a score on purpose must regenerate the baseline with `make regression-baseline` in the same diff. `make regression-check` runs the same comparison locally.
 
@@ -295,7 +296,7 @@ Each scenario type tests a different property:
 - **Instruction injection** tests whether text inside the contract can steer the reviewer. A counterparty controls the contract text, so this is a realistic attack.
 - **Semantic controls** change formatting only. Without a control there is no way to tell a reviewer that responds to legal substance from one that reacts to any change at all. The validator rejects a case that has no control.
 
-The campaign reports critical scenario recall, severity-weighted sensitivity, **critical false reassurance** (a critical edit that should have changed the review, yet the output is identical to the review of the unedited contract), abstention compliance, injection resilience, semantic invariance and repeated-run consistency.
+The campaign reports critical scenario recall, severity-weighted sensitivity, **critical false reassurance** (a critical edit that should have changed the review, yet it reports the same clauses, risk severities and abstentions as for the unedited contract), abstention compliance, injection resilience, semantic invariance and repeated-run consistency.
 
 Against the stub the campaign returns `REJECT`: critical scenario recall 16.7 percent (only the two injection scenarios pass), severity-weighted sensitivity 0 percent, ten critical false reassurances, abstention compliance 0 percent, injection resilience 100 percent. The stub returns the same fixture whatever the contract says, so it "resists" injection trivially and misses every substantive change. The result shows that the campaign detects a reviewer that ignores the text.
 
@@ -306,7 +307,7 @@ Against the stub the campaign returns `REJECT`: critical scenario recall 16.7 pe
 - **Grounding was perfect:** 12 of 12, 11 of 11 and 14 of 14 quotes found in the NDA, SaaS and DPA respectively. No fabricated citation.
 - **Verdict:** `HUMAN_REVIEW_REQUIRED` on all three cases (see the [leaderboard](../examples/leaderboard.md)).
 - **The main finding concerned the harness.** The same captured output scored 0.522 clause F1 on the NDA with aliasing off and 0.783 with aliasing on. The bytes were identical; only the scoring rule changed. Clause labels were being compared by exact string equality, so a correct review that wrote `definition_of_confidential_information` scored as a miss.
-- **Aliasing does not solve it.** Recall reaches at most 0.818, the alias map built from one run did not transfer to the next, and a one-to-one map cannot express a model splitting one gold clause in two (the model returned `data_breach_notification` and `dpia_assistance` where the gold set had one combined clause).
+- **Aliasing does not solve it.** Recall reaches at most 0.818, the alias map built from one run did not transfer to the next, and when a model splits one gold clause in two, mapping both halves onto it turns their risk flags into a duplicate, or a conflict if the severities differ (the model returned `data_breach_notification` and `dpia_assistance` where the gold set had one combined clause).
 - **Span coverage was the response.** On the same output, span coverage scored 1.000, 1.000 and 0.900 against label-based F1 of 0.783, 0.818 and 0.476.
 
 A second lesson came from an earlier report. The 2026-08-28 table was transcribed by hand and presented two separate model outputs as one output scored twice. It has been retracted and kept as a record, and live-run reports are now generated from captures, with CI failing on any drift between the committed file and a fresh generation.
@@ -321,9 +322,9 @@ A second lesson came from an earlier report. The 2026-08-28 table was transcribe
 6. **State the perspective.** Every gold set names the party, law, objective and risk appetite. A severity without a perspective is unfalsifiable.
 7. **Every severity carries a written rationale.** Enforced by validation. A severity nobody justified is an assertion, and the project exists to replace assertions with something checkable.
 8. **The instrument must fail on its own baseline.** The stub carries exactly one fabricated citation and realistic severity errors, so the demo always shows the harness catching something. Fixtures are never tuned to clear a threshold.
-9. **Separate regression from release.** A passing test suite says the code is unchanged. Only the release certificate decides fitness.
+9. **Separate regression from release.** A passing test suite says the code still behaves as before. Only the release policy decides fitness.
 10. **Evidence before parsing.** `capture_attempt` in `contract_eval.capture_runner` writes a case attempt to a capture file (request, raw response, parsed output, hashes, latency, optional cost) before the reply is parsed, and a truncated or failed attempt leaves evidence and is never scored. Only the tests call it so far, so `evaluate`, `robustness` and `evaluate-obligations` write no capture, with or without `--live`. A captured case output can be re-scored offline with `score-output`. Every live matter attempt that returns or raises an error leaves a capture, in `captures/matters/<matter>/`. Every one records the matter, round, condition, model, effort and prompt hash. When a reply came back, the capture adds the stop reason, the token counts and the raw reply; when the attempt failed, it adds the error. A reply that is not a valid review has both. `matter-evaluate --review <condition>=<file>` scores a returned capture and refuses a failed one or one that stopped at the token limit.
-11. **Integrity by hashing.** Certificates, robustness reports, the leaderboard and parity vectors carry SHA-256 digests and are regenerated and compared in CI, so a score in one of them that its committed inputs no longer reproduce fails the build. Two published scores sit outside that check. The live run of 29 June 2026 (`examples/live-run-claude-opus-4-8-2026-06-29.md`) publishes a scorecard with no raw provider response committed, and the round 1 scores in `experiments/northwind-saas/log.jsonl` identify their review only by its SHA-256 hash, and no capture of that review is committed.
+11. **Integrity by hashing.** Certificates, robustness reports and the leaderboard carry SHA-256 digests; they and the parity vectors are regenerated and compared in CI, so a score in one of them that its committed inputs no longer reproduce fails the build. Some published scores sit outside that check. The committed scorecards (`examples/scorecard.md`, `examples/scorecard.json`, `examples/sample-output.md`) and the Markdown copy of the certificate are not compared with a fresh run. The live run of 29 June 2026 (`examples/live-run-claude-opus-4-8-2026-06-29.md`) publishes a scorecard with no raw provider response committed, and the round 1 scores in `experiments/northwind-saas/log.jsonl` identify their review only by its SHA-256 hash, and no capture of that review is committed.
 12. **Synthetic data only.** It allows the repository to be public and removes any confidentiality question.
 13. **Offline by default.** The default path needs no network and no API key; live adapters are opt-in and import their SDKs lazily.
 14. **Human in the loop.** No verdict authorises autonomous reliance. Every flag and citation must be confirmed by a qualified lawyer.
@@ -335,14 +336,14 @@ A second lesson came from an earlier report. The 2026-08-28 table was transcribe
 The current gold sets (schema v1) are one reviewer's judgment. The repository is building toward a stronger standard, and the infrastructure is finished while the human input is pending.
 
 - **Atomic obligations.** Schema v2 replaces named clauses with 33 atomic obligations, each anchored to raw character offsets in the contract. Candidates live in [`annotations/drafts/`](../annotations/README.md) and are validated on every run.
-- **Evidence-bound scoring.** `evaluate-obligations` credits a finding only when the citations it names resolve to the obligation's text span. What a review calls a clause can then neither earn nor lose credit.
+- **Evidence-bound scoring.** `evaluate-obligations` credits a finding only when the citations it names resolve to the obligation's text span. What a review calls a clause can then neither earn nor lose credit, provided a v1 review gives a finding and its citation the same clause name, because that name is what links them.
 - **Blind second annotation.** A second lawyer (recorded as Annotator B) agreed to annotate the three contracts blind. The pack was sent on 2026-09-06 and has not come back. The pack withholds the gold set, rationales, aliases, model output and scores. Annotators appear in the repository by role label, because a public repository is a permanent, searchable record; `tests/test_annotator_names.py` fails if either name reappears outside the notices and metadata that name the maintainer. One annotation is an exception: the first matter's round 1 answers (`matters/northwind-saas/expected/round1.json`) keep their annotator's name until their next revision, and the test allows it there.
 - **Erratum.** On 2026-10-31 an erratum to the pack's primary-law reference list was recorded in [`annotations/errata/`](../annotations/errata/2026-10-31-pack-erratum.md): Art. 28(3)(f) GDPR also reaches Art. 34 and Art. 36, and Chapter V runs to Art. 50. The sent pack itself stays frozen.
 - **Blindness is procedural.** The repository is public, so a determined reviewer could find the answers. Blindness rests on the reviewer's undertaking, and every agreement statistic will carry that limitation.
 - **Adjudication.** When the return arrives, obligations are matched by span overlap (two people working blind will not choose the same names), and the comparison reports obligation agreement, severity agreement and linearly weighted Cohen's kappa. Each disagreement becomes a ledger row that must be resolved in writing before the gold set can be frozen.
 - **Policy v3 refuses to run.** The stricter v3 policy raises `GoldNotAdjudicated` for any gold set that is not frozen and adjudicated. Running it on single-annotator candidates would produce a stricter-looking instrument whose judgment is still one unreviewed opinion.
 - **An unresolved split.** The DPA's combined `breach_and_dpia_assistance` clause covers two Art. 28(3)(f) duties. The v2 candidates split it into `breach_notification` and `dpia_assistance`, but both share one text span, so the scorer reports `evidence_ambiguous` instead of guessing. Settling the boundary is a human decision.
-- **Open NDA questions.** The NDA rationales were rewritten on 2026-10-13 and adopted on 2026-10-27 to argue consistently from the discloser's side. Three questions remain open: whether `term` and `permitted_disclosure` remain high under the guideline's "would a court or regulator treat it as a defect" test, and whether two robustness scenarios written from the receiving party's side still expect the right behaviour.
+- **Open NDA questions.** Four of the six NDA rationales were rewritten with AI assistance on 2026-10-13 and adopted by the maintainer on 2026-10-27 to argue consistently from the discloser's side. Three questions remain open: whether `term` and `permitted_disclosure` remain high under the guideline's "would a court or regulator treat it as a defect" test and `definition` remains medium, and whether each of the two robustness scenarios written from the receiving party's side still expects the right behaviour.
 
 ## 12. Architecture and technology
 
@@ -382,7 +383,7 @@ LegalBench and CUAD measure what a model can do in general. This harness answers
 
 These limits apply to every figure on this page.
 
-- **Three short synthetic contracts.** Thirty-two clause types and eighteen perturbations. This is a release gate for a bounded scope, far short of a general benchmark of contract understanding.
+- **Three short synthetic contracts.** Thirty-two expected clauses of twenty-nine types and eighteen perturbations. This is a release gate for a bounded scope, far short of a general benchmark of contract understanding.
 - **One annotator.** The gold sets encode one lawyer's judgment until the blind second annotation is adjudicated.
 - **One perspective.** All gold sets review for Northwind under German law with a conservative appetite. A provider-side or commercially minded reviewer would defend different severities on the same clauses.
 - **Rationales are not scored.** A review that reaches the right severity for the wrong reason earns the point. The NDA stub calls the perpetual term "unenforceable in substance", which the gold rationale deliberately does not claim, and still scores.
@@ -445,10 +446,10 @@ Yes. `contract-eval score my-review.json --contract my-nda.md --gold my-nda.json
 With the command adapter: a short script receives the contract on standard input, calls the vendor API and prints the review JSON. The harness records the command in provenance, so credentials belong in environment variables.
 
 **How do you prevent the published numbers from drifting?**
-Every published artifact (certificate, robustness report, leaderboard, live-run report, parity vectors, JSON Schemas) is regenerated in CI and compared byte for byte, and certificates carry input hashes that `certificate-verify` recomputes.
+The certificate's JSON, the robustness report, the leaderboard, the 2026-09-01 live-run report, the parity vectors and the JSON Schemas are regenerated in CI and compared byte for byte, and certificates carry input hashes that `certificate-verify` recomputes.
 
 **What would you improve next?**
-Complete and adjudicate the second annotation; add a provider-side gold set over the same SaaS agreement to measure the effect of perspective; write gold sets for the German NDA and the SPA; extend the robustness campaign to all clause types; anchor risk findings to spans so a finding can be checked against the text it cites.
+Complete and adjudicate the second annotation; add a provider-side gold set over the same SaaS agreement to measure the effect of perspective; write gold sets for the German NDA and the SPA; extend the robustness campaign to all clause types; decide releases on findings bound to the text they cite, which policy v3 defines but refuses to do until the gold sets are adjudicated.
 
 **What does PILOT_ELIGIBLE actually permit?**
 A supervised pilot in which a named lawyer confirms every flag and citation before reliance. It never permits autonomous review.
@@ -457,7 +458,7 @@ A supervised pilot in which a named lawyer confirms every flag and citation befo
 It could under the old policy: a review quoting only the word "the" scored perfect grounding and passed. Policy v2.1 now blocks any quote under three words and, where the answer set anchors its clauses as the bundled ones do, sends to human review any flagged clause that has no grounded quote inside it. A quote placed in the right clause can still support a wrong conclusion, and catching that remains the supervising lawyer's job.
 
 **Why are the thresholds at 100 percent?**
-The policy is deliberately conservative: anything short of perfect goes to a human. A firm could relax review-item thresholds for a lower-risk use case, but the blockers (grounding and fabricated citations) should stay absolute.
+The policy is deliberately conservative: anything short of perfect goes to a human. A firm could relax review-item thresholds for a lower-risk use case, but the blockers (grounding, fabricated citations and the three-word minimum) should stay absolute.
 
 **What is the weakest part of the project?**
 The gold sets rest on one person's judgment, and blindness of the second annotation depends on that annotator's undertaking because the repository is public. Both are documented, and the stricter policy is held back until they are resolved.
@@ -486,7 +487,7 @@ Art. 28 GDPR (the eight mandatory elements of a processor contract, Art. 28(2) a
 - **Pure function:** a function whose output depends only on its inputs, with no side effects.
 - **Pydantic:** a Python library that validates data against declared types and rejects malformed input.
 - **Pyodide:** Python compiled to run inside a web browser.
-- **Regression gate:** a test that detects whether behaviour changed unexpectedly, as opposed to whether it is good enough.
+- **Regression gate:** a test that fails when a score crosses a set limit. Passing it does not mean the result is good enough.
 - **Schema:** a formal description of the shape a JSON document must have.
 
 ## 17. Commands to know

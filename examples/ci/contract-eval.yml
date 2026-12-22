@@ -13,8 +13,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Replace with whatever runs your tool over the contracts and writes one
-      # review JSON per contract (schemas/review-output.schema.json).
+      # Replace with whatever runs your tool over the contract that `case` names below
+      # and writes its review JSON (schemas/review-output.schema.json). Every file the
+      # scoring step reads is scored against that one case, so use one step per contract.
       - name: Produce the reviews
         run: ./scripts/export-reviews.sh reviews/
 
@@ -22,7 +23,7 @@ jobs:
       # main can move, a SHA cannot. Update it deliberately when you want a newer
       # scorer. The unpinned form is sebastianfoerste/contract-review-eval-harness@main.
       - name: Score the reviews
-        uses: sebastianfoerste/contract-review-eval-harness@8d43239e9cc9bc2885c9b6a4f143740810753110 # main as of 2026-10-30
+        uses: sebastianfoerste/contract-review-eval-harness@cc879e83ea5a6c59e0024746806e1c7e36759d97 # main as of 2026-12-22
         with:
           reviews: reviews/*.json
           case: nda

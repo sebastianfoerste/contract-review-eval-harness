@@ -11,7 +11,8 @@ body:
         - `data/<case>_sample.md`: the synthetic contract
         - `expected/<case>.json`: the hand-written answer set
         - `fixtures/<case>_stub.json`: the deterministic offline adapter output
-        - `robustness/campaign.v1.json`: scenarios naming the case (optional)
+        - `robustness/campaign.v1.json`: scenarios naming the case, with at least one `semantic_control`
+        - `annotations/drafts/<case>.candidate.v2.json`: the v2 draft generated from the answer set
         - `src/contract_eval/cases.py`: add the case to `ALL_CASES`
 
         Read the [annotation guideline](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/ANNOTATION_GUIDELINE.md) before you write the contract.

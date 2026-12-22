@@ -3,7 +3,8 @@
 A score is only auditable if the exact bytes it was computed from survive. Before
 captures, a live evaluation parsed a provider response, scored it, and discarded the
 response; a published number could not be recomputed without calling the provider
-again and getting different text back.
+again and getting different text back. No command calls `capture_attempt` yet, so
+`evaluate --live` still discards the response.
 
 The capture is written before the provider is called and rewritten as the attempt
 progresses, so a truncated, malformed or interrupted attempt leaves evidence rather

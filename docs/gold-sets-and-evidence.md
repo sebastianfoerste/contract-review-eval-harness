@@ -4,7 +4,7 @@ Moved from the README.
 
 ## Use cases
 
-Thirty-two clause types across three agreements:
+Thirty-two expected clauses of twenty-nine types across three agreements:
 
 - **NDA** — definition, confidentiality, term, return/destruction, governing law, permitted
   disclosure, residual knowledge, no licence, injunctive relief, assignment, notices.
@@ -34,9 +34,11 @@ risk; on the NDA it under-rates a consent condition on legally compelled disclos
 free assignment to a competitor.
 A reviewer reading only the coverage number would approve all three.
 
-Adding a fourth contract type means adding four files and one entry in
-[`src/contract_eval/cases.py`](../src/contract_eval/cases.py); no consumer hardcodes
-the case set. The [annotation guideline](ANNOTATION_GUIDELINE.md) records how
+Adding a fourth contract type means adding three files, robustness scenarios, a v2 draft
+and one entry in
+[`src/contract_eval/cases.py`](../src/contract_eval/cases.py); the CLI and the checks
+read the case set from there, while the web export's titles, the playground and the web
+bench name the cases themselves. The [annotation guideline](ANNOTATION_GUIDELINE.md) records how
 clause types are chosen, how severities are calibrated, and why a stub fixture is
 never tuned to clear a threshold.
 
@@ -46,10 +48,11 @@ The harness briefly carried two parallel worlds: a v1 review and a v2 review, a 
 set and a v2 gold set, with conversion trapped in scripts so only fixtures could cross
 between them. A real v1 review could not enter the evidence path at all.
 
-`contract_eval.upgrade` makes v1 an input format rather than a parallel system. A v1
+`contract_eval.upgrade` makes v1 an input format for the evidence-bound path below;
+`evaluate`, `score`, `certify` and `robustness` still score v1 reviews directly. A v1
 review gains synthesised citation ids and evidence links inferred from its `clause_type`;
 a v1 gold set gains raw offsets located through the normalised index. Both then run the
-same scorer.
+same evidence-bound scorer.
 
 The upgrade is honest about what v1 did not record. A v1 severity has no provenance, so
 it upgrades to `legal_judgment` rather than claiming to rest on a provision, and a

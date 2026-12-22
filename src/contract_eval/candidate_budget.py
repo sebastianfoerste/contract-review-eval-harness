@@ -2,18 +2,21 @@
 
 The portfolio cap is EUR 100 across every attempt, retry and plan version. This ledger
 is the only record allowed to say how much of it is left. A reservation holds the worst
-case for one arm of one experiment before dispatch, a settlement replaces it by an upper
-estimate from provider-reported usage, a void releases a reservation whose attempts never
-ran. Prices are never typed from memory: a price row carries the date it was read from
-the provider's price page and that page's address, and a stale row refuses to reserve.
-Money is integer minor units (cents), as elsewhere in the portfolio.
+case for one arm of one experiment before dispatch, a settlement replaces it by an
+estimate from the provider-reported usage of one recorded response per attempt (an
+attempt without recorded usage is charged its full hold), a void releases a reservation
+whose attempts never ran. Prices are never typed from memory: a price row carries the
+date it was read from the provider's price page and that page's address, and a stale row
+refuses to reserve. Money is integer minor units (cents), as elsewhere in the portfolio.
 
 What the ledger is and is not:
 
 - Entries are appended in time order and validated as a history. A closure must follow
   its reservation, and no reservation may take committed spend past the cap.
-- Every amount is an upper estimate, not an invoice. A price converted from another
-  currency carries a fixed allowance for rate movement, stored with the reservation.
+- Every amount is an estimate, not an invoice. A reservation is the worst case for its
+  token maxima and retry multiplier; a settlement can be lower than the invoice. A price
+  converted from another currency carries a fixed allowance for rate movement, stored
+  with the reservation.
 - A settlement states a fact. It may exceed its reservation and even the cap, and is then
   reported as an overrun instead of being refused: a ledger that cannot record what
   happened is worse than one that shows a breach.
@@ -323,7 +326,7 @@ def attempt_hold_minor_units(price: Price, max_input_tokens: int, max_output_tok
 
 
 def settlement_minor_units(reservation: Entry, usages: list[tuple[int, int] | None]) -> dict:
-    """Upper estimate of what the observed attempts cost, at the reserved price.
+    """Estimate of what the observed attempts cost, at the reserved price.
 
     Each item is (input tokens, billed output tokens) as the provider reported them, or
     None for an attempt that ran without reporting usage. Reported usage is summed and
@@ -415,7 +418,7 @@ def _open(ledger: Ledger, reservation_id: str) -> Entry:
 def settle(ledger: Ledger, *, entry_id: str, reservation_id: str, amount_minor_units: int,
            observed_attempts: int, attempts_without_usage: int, evidence_sha256: str, now: datetime,
            note: str = "") -> Entry:
-    """Replace a reservation by the upper estimate of what its attempts cost."""
+    """Replace a reservation by the estimate of what its attempts cost."""
     reservation = _open(ledger, reservation_id)
     entry = Entry(id=entry_id, kind="SETTLEMENT", experimentId=reservation.experimentId, arm=reservation.arm,
                   attempts=reservation.attempts, amountMinorUnits=amount_minor_units,

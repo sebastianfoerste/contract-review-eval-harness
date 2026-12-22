@@ -11,8 +11,9 @@ By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 1. **Synthetic data only.** Never add real client data, privileged material, negotiation
    history or personal data. This applies to contracts, answer sets, fixtures, issues and
    pull requests.
-2. **Deterministic by default.** Same input, same output. No network or model call on the
-   default path: tests, scoring and the certificate run offline with no API key.
+2. **Deterministic by default.** Same input, same output. No model call and no API
+   key on the default path; scoring and the certificate run offline. The tests also need
+   Node.js, and their first run downloads the web bench's npm packages.
 3. **Grounded findings.** Every clause, risk-flag and citation finding is scored against a
    hand-authored answer set, and every citation must be an exact span of the contract.
 4. **Not legal advice.** Keep the framing as a review and evaluation artifact.
@@ -81,8 +82,8 @@ If an output changes, regenerate the committed artifacts in `examples/` and comm
 with your change: `uv run python -m contract_eval evaluate --case nda --out examples` (add
 `--format json` for `scorecard.json`) for the committed scorecard, `make certificate` for
 the release certificate, `make robustness` for the adversarial report. Regenerate the
-parity vectors (`make parity-vectors`) only for an intended scoring change. Regenerate
-the regression baseline (`make regression-baseline`) only when a score moves on purpose
+parity vectors (`make parity-vectors`) only for an intended scoring change or a new
+case. Regenerate the regression baseline (`make regression-baseline`) only when a score moves on purpose
 or a case is added: `make test` and CI fail while any score differs from
 `examples/regression-baseline.json`, and `compare` fails a run in which a metric it tracks
 (clause precision, recall and F1, risk-flag accuracy, citation grounding, hallucination
@@ -102,12 +103,26 @@ are in the docstring of `src/contract_eval/cases.py`:
    severities and rationales, clause aliases, and one verbatim anchor per clause).
 3. `fixtures/<case>_stub.json`: the deterministic offline adapter output. It is
    deliberately imperfect, as described in [`data/README.md`](data/README.md).
-4. Optionally, scenarios naming the case in `robustness/campaign.v1.json`.
-5. One entry in `ALL_CASES` in `src/contract_eval/cases.py`. Every consumer derives its
-   case list from it.
+4. Scenarios naming the case in `robustness/campaign.v1.json`, with at least one
+   `semantic_control`; `make test` fails without them.
+5. One entry in `ALL_CASES` in `src/contract_eval/cases.py`. The CLI and the
+   checks derive their case list from it. The web export's `titles`
+   (`src/contract_eval/web_export.py`), the playground menu (`playground/index.html`) and
+   the web bench (`webapp/lib/samples.ts`, `webapp/lib/handlers.ts`,
+   `app/bench-form.tsx`, `app/history-view.tsx`) name the cases themselves, so add the
+   case there too, and in the `case` input's description in `action.yml` and `docs/ci.md`.
 
-Then run `make anchor-check`, `make certificate`, `make regression-baseline` and
-`make check`, review the changed certificate and regression baseline, and commit them.
+Then generate the case's v2 draft, `annotations/drafts/<case>.candidate.v2.json`, with
+`make migrate-gold-v2` (it also rewrites the other drafts; restore those). Run
+`make anchor-check`, `make certificate`, `make regression-baseline`, `make campaign-v2`,
+`make leaderboard`, `make robustness` and `make parity-vectors`. Update by hand what is
+still tied to the current cases: the obligation total in `tests/test_gold_v2.py`, the
+sent-template test in `tests/test_reference_evidence.py` (the annotation pack is frozen
+and has no template for a new case), the frozen-certificate tests in
+`tests/test_release_certificate.py` (and its two `dpa:diagnostics_mismatch` cases if the
+new name sorts before `dpa`), and `docs/legal-currency.md`: the line references that
+moved, and a row for each provision the ledger does not list yet. Then run `make check`,
+review every changed file and commit them.
 [docs/ANNOTATION_GUIDELINE.md](docs/ANNOTATION_GUIDELINE.md) explains how to write the
 agreement, choose clause types, assign severities, declare aliases and write anchors.
 [`candidates/`](candidates/README.md) shows two cases waiting for their answer sets.
@@ -123,6 +138,9 @@ command` runs any program that reads the contract on stdin and prints review JSO
 A new adapter implements the `Adapter` protocol in `src/contract_eval/adapters/base.py`:
 
 - `review(source_text, case) -> ReviewOutput`
+- `review_v2(source_text, case) -> ReviewOutputV2`, the evidence-linked review that
+  `evaluate-obligations` scores. An adapter whose output is v1 returns
+  `upgrade_review(self.review(...))`, as `StubAdapter` does.
 - `capture(source_text, case) -> (ProviderRequest, ProviderResponse, raw_text)`, the
   provenance-carrying path. `review()` should be a thin wrapper over it.
 
