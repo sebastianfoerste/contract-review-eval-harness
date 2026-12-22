@@ -1,6 +1,6 @@
 # Legal engineering explainer
 
-A complete walk-through of this repository for a reader preparing to explain and defend it: what the harness does, which contracts went into it, how every score is computed, which design principles it follows, what it has found, and where it stops. It closes with likely interview questions and a glossary. Matter evaluation, which scores the review of several documents read for one client, has [its own page](MATTER_EVALUATION.md). The My Counsel candidate track, a separate engineering track outside the scored suite, is summarised in section 4.4 and documented in [its README](../candidates/mycounsel/README.md).
+A complete walk-through of this repository: what the harness does, which contracts went into it, how every score is computed, which design principles it follows, what it has found, and where it stops. It closes with common questions and a glossary. Matter evaluation, which scores the review of several documents read for one client, has [its own page](MATTER_EVALUATION.md). The My Counsel candidate track, a separate engineering track outside the scored suite, is summarised in section 4.4 and documented in [its README](../candidates/mycounsel/README.md).
 
 Every figure below comes from a committed file in this repository and can be reproduced offline with the commands named next to it. Where this page and the code disagree, the code is right.
 
@@ -87,7 +87,7 @@ Eleven clause types, six risk flags, five deliberately clean clauses.
 | No. | Clause type | What the clause says | Gold severity | Why |
 |---|---|---|---|---|
 | 1 | `service_levels` | Commercially reasonable efforts for 99.5% monthly uptime | none (clean) | Ordinary |
-| 2 | `data_protection` | Processing only on documented instructions | none (clean) | Ordinary, and and the yardstick that sections 6 and 8 contradict |
+| 2 | `data_protection` | Processing only on documented instructions | none (clean) | Ordinary, and the yardstick that sections 6 and 8 contradict |
 | 3 | `limitation_of_liability` | Cap at 12 months' fees | medium | Market-standard cap, but no carve-out for data breach, confidentiality or IP indemnity |
 | 4 | `term` | 12-month initial term | none (clean) | Ordinary |
 | 5 | `auto_renewal` | Renews for 12 months unless 90 days' notice | high | The decision point falls at month nine; one missed date commits the customer for another year |
@@ -380,7 +380,7 @@ LegalBench and CUAD measure what a model can do in general. This harness answers
 
 ## 14. Limitations
 
-State these before an interviewer finds them.
+These limits apply to every figure on this page.
 
 - **Three short synthetic contracts.** Thirty-two clause types and eighteen perturbations. This is a release gate for a bounded scope, far short of a general benchmark of contract understanding.
 - **One annotator.** The gold sets encode one lawyer's judgment until the blind second annotation is adjudicated.
@@ -391,7 +391,7 @@ State these before an interviewer finds them.
 - **Live runs are snapshots.** Model output varies between runs, so a committed live run proves what happened on that date with that model and harness version, nothing more.
 - **Strict thresholds.** Requiring 1.0 on every review item means almost any real review lands at `HUMAN_REVIEW_REQUIRED`. That is intentional for a conservative legal policy and would be the first parameter a firm might debate.
 
-## 15. Likely interview questions, with answers
+## 15. Common questions
 
 **What problem does this solve?**
 Firms cannot tell a good contract-review model from a confident one by watching a demo. The harness measures the failures that matter to a lawyer (missed risk, wrong severity, fabricated citation) against a written answer key and records a defensible go or no-go decision.
