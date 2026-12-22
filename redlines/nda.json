@@ -1,7 +1,7 @@
 {
   "case": "nda",
   "status": "draft",
-  "comment": "DRAFT gold redlines for the synthetic mutual NDA, reviewed from the Disclosing Party's side under German law, matching expected/nda.json. Prepared with AI assistance as a worked example of the redline scorer and NOT yet reviewed by Annotator A. They are outside ALL_CASES, every certificate and every release decision. Each clause the answer set flags as a risk has one redline: the edit Annotator A would send, the phrases the fix must contain or remove, and the reason. Clauses not listed here should come back unchanged; an edit to them is a collateral edit.",
+  "comment": "DRAFT gold redlines for the synthetic mutual NDA, reviewed from the Disclosing Party's side under German law, matching expected/nda.json. Prepared with AI assistance as a worked example of the redline scorer and NOT yet reviewed by Annotator A. They are outside ALL_CASES, every certificate and every release decision. Each clause the answer set flags as a risk has one redline: a proposed edit, the phrases the fix must contain or remove, and the reason. Clauses not listed here should come back unchanged; an edit to them is a collateral edit.",
   "clauses": {
     "definition": {
       "gold": "Confidential Information means any and all information disclosed by either party to the other, whether oral, written, or electronic, whether or not marked as confidential, but excludes information that is or becomes public other than through a breach of this Agreement, was lawfully known to the Receiving Party before disclosure, or is independently developed by the Receiving Party.",

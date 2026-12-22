@@ -437,6 +437,52 @@ def render_quote_check(case: str, items: list[dict]) -> str:
     return "\n".join([*lines, ""])
 
 
+def judge_check(labels: Path, *, observed: str | None = None) -> dict:
+    """Measure a pass/fail judge against human labels; `observed` is "passes/total"."""
+    from pydantic import ValidationError
+
+    from contract_eval.judge_calibration import JudgeLabels, calibrate
+
+    passes = total = None
+    if observed is not None:
+        head, slash, tail = observed.partition("/")
+        if not slash or not head.strip().isdigit() or not tail.strip().isdigit():
+            raise ScoreInputError(f"--observed takes passes/total, such as 720/1000, got {observed!r}")
+        passes, total = int(head), int(tail)
+    try:
+        data = JudgeLabels.model_validate_json(labels.read_text(encoding="utf-8"))
+        return calibrate(data, observed_passes=passes, observed_n=total)
+    except ValidationError as exc:
+        raise ScoreInputError(
+            f"{labels} is not a judge label file (see schemas/judge-labels.schema.json):\n{exc}"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+
+
+def consistency(reviews: list[Path], *, case: str, k: int, severity: str) -> dict:
+    """pass@k and pass^k for a case's risks over repeated review files."""
+    from pydantic import ValidationError
+
+    from contract_eval.api import load_case, load_review
+    from contract_eval.consistency import measure_consistency
+
+    runs = []
+    try:
+        target = load_case(case)
+        for path in reviews:
+            try:
+                review, digest = load_review(path)
+            except ValidationError as exc:
+                raise ScoreInputError(
+                    f"{path} is not a plain review JSON (see schemas/review-output.schema.json):\n{exc}"
+                ) from exc
+            runs.append((digest, review))
+        return measure_consistency(target, runs, k=k, severity=severity)
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+
+
 def score_exit_code(decision: str, fail_on: str = "reject") -> int:
     """1 when the decision fails the gate: REJECT always, human review on request."""
     failing = {"REJECT"} if fail_on == "reject" else {"REJECT", "HUMAN_REVIEW_REQUIRED"}
@@ -663,6 +709,35 @@ def build_parser() -> argparse.ArgumentParser:
     qc.add_argument("--case", required=True, help=f"bundled case: {', '.join(ALL_CASES)}")
     qc.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
 
+    jc = sub.add_parser(
+        "judge-check",
+        help="measure your own pass/fail judge against human labels",
+        description=(
+            "Compare a pass/fail judge with human labels (schemas/judge-labels.schema.json): TPR, "
+            "TNR, Cohen's kappa and, with --observed, a pass rate corrected for the judge's errors. "
+            "Exit status: 0 CALIBRATED, 1 NOT_CALIBRATED, 2 unreadable input."
+        ),
+    )
+    jc.add_argument("labels", type=Path, help="label JSON: one human and one judge verdict per output")
+    jc.add_argument("--observed", default=None, metavar="PASSES/TOTAL",
+                    help="the judge's verdicts on unlabelled outputs, such as 720/1000")
+    jc.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
+
+    cs = sub.add_parser(
+        "consistency",
+        help="compare repeated reviews of one contract: pass@k and pass^k per risk",
+        description=(
+            "Diagnostic: how often repeated reviews of one bundled contract find each expected risk "
+            "at the right severity. It never changes the release decision."
+        ),
+    )
+    cs.add_argument("reviews", type=Path, nargs="+", help="review JSON files, one per run")
+    cs.add_argument("--case", required=True, help=f"bundled case: {', '.join(ALL_CASES)}")
+    cs.add_argument("-k", type=int, default=3, help="runs that must succeed together (default: 3)")
+    cs.add_argument("--severity", default="high", choices=["high", "medium", "low", "all"],
+                    help="which expected risks to measure (default: high)")
+    cs.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
+
     dev = sub.add_parser(
         "dev",
         help="maintainer commands: verification, reference evidence, obligations, matters",
@@ -865,6 +940,29 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps(items, indent=2, ensure_ascii=False))
         else:
             print(render_quote_check(args.case, items), end="")
+
+    elif args.cmd == "judge-check":
+        from contract_eval.judge_calibration import render_calibration
+
+        try:
+            result = judge_check(args.labels, observed=args.observed)
+        except ScoreInputError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        print(json.dumps(result, indent=2, ensure_ascii=False) if args.format == "json" else render_calibration(result))
+        if result["decision"] != "CALIBRATED":
+            sys.exit(1)
+
+    elif args.cmd == "consistency":
+        from contract_eval.consistency import render_consistency
+
+        try:
+            result = consistency(args.reviews, case=args.case, k=args.k, severity=args.severity)
+        except ScoreInputError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        print(json.dumps(result, indent=2, ensure_ascii=False) if args.format == "json" else render_consistency(result))
+
 
 if __name__ == "__main__":
     main()

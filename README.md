@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/sebastianfoerste/contract-review-eval-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/sebastianfoerste/contract-review-eval-harness/actions/workflows/ci.yml)
 
-**Find out whether an AI contract review is actually good: scores clause coverage, risk severity and citation grounding against a hand-authored gold set, and rejects fabricated citations.**
+**Find out whether an AI contract review is actually good: scores clause coverage, risk severity and citation grounding against a lawyer's answer key, and rejects fabricated citations.**
 
 Offline, deterministic, no API key. Synthetic contracts only. Not legal advice.
 
@@ -45,15 +45,15 @@ The one fabricated citation is a hard `REJECT`.
 
 ## Links
 
-- [Beginner's guide](https://sebastianfoerste.github.io/contract-review-eval-harness/beginners-guide.html): what the harness does and how it grades a review, shown on the NDA demo
+- [Beginner's guide](https://sebastianfoerste.github.io/contract-review-eval-harness/beginners-guide.html)
 - [Overview](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/overview.md): why this exists, what it checks, more commands, how it compares, limitations
 - [Metric reference](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/metrics.md)
-- [Legal engineering explainer](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/legal-engineering-explainer.md): the contracts, gold sets, metrics, design principles and common questions
+- [Legal engineering explainer](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/legal-engineering-explainer.md)
 - [Score your own tool](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/score-your-own-tool.md) and [gate CI on it](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/ci.md)
-- [Redlines and quote context](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/redlines-and-quote-context.md): scoring the edit itself, and quotations that stop before an exception
+- [Redlines and quote context](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/redlines-and-quote-context.md), [judge calibration and consistency](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/judge-calibration-and-consistency.md)
 - [Release certificate and robustness](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/certificate-and-robustness.md)
 - [Live runs, capture and replay](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/live-runs-and-capture.md) and the [leaderboard](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/examples/leaderboard.md)
 - [Results site](https://sebastianfoerste.github.io/contract-review-eval-harness/) and [playground](https://sebastianfoerste.github.io/contract-review-eval-harness/playground/)
 - [Case study](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/CASE_STUDY.md), [changelog](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/CHANGELOG.md), [contributing](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/CONTRIBUTING.md)
 
-Limitations: synthetic contracts, one annotator's gold sets and three contract types; every flagged risk and citation needs a qualified lawyer before reliance ([details](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/overview.md#limitations-and-safety)).
+Limitations: synthetic contracts, three contract types and gold sets by one annotator. A blind second annotation is pending, so no agreement statistic exists; every flagged risk and citation needs a qualified lawyer before reliance ([details](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/overview.md#limitations-and-safety)).

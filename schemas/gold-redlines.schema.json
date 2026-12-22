@@ -4,10 +4,10 @@
   "$comment": "Also enforced when the redlines are scored: every clause named here must be located in the contract by the case's clause anchors.",
   "$defs": {
     "GoldRedline": {
-      "description": "The redline the answer set's author would send for one clause.",
+      "description": "The redline an edit of one clause is compared against.",
       "properties": {
         "gold": {
-          "description": "The clause as the author would send it back, in full.",
+          "description": "The clause after the edit, in full.",
           "title": "Gold",
           "type": "string"
         },

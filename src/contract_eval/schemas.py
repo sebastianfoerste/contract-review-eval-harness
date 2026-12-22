@@ -18,6 +18,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from contract_eval.judge_calibration import JudgeLabels
 from contract_eval.models import ExpectedAnswer, ReviewOutput
 from contract_eval.redline import GoldRedlines, RedlineReview
 
@@ -38,6 +39,10 @@ SCHEMAS: dict[str, tuple[type[BaseModel], str | None]] = {
     "review-output.schema.json": (ReviewOutput, None),
     "expected-answer.schema.json": (ExpectedAnswer, _ANSWER_SET_RULES),
     "redline-review.schema.json": (RedlineReview, None),
+    "judge-labels.schema.json": (
+        JudgeLabels,
+        "Also enforced when the labels are loaded: unique ids, and a split on every label or on none.",
+    ),
     "gold-redlines.schema.json": (
         GoldRedlines,
         "Also enforced when the redlines are scored: every clause named here must be located in "

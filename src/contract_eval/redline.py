@@ -4,7 +4,7 @@ Issue spotting is stage one of contract review. Stage two is the edit itself, an
 review can find every risk and still fail there: rewriting three clean paragraphs to fix
 one liability cap gives the counterparty a wall of red ink, stalls the negotiation and
 teaches the lawyer to stop using the tool. This module scores stage two against gold
-redlines: for each clause the redline the answer set's author would send.
+redlines: for each clause a proposed redline to compare against.
 
 Per gold clause it checks, deterministically:
 
@@ -57,9 +57,9 @@ RISK_CODES = frozenset({"redline_missing", "risk_not_closed"})
 
 
 class GoldRedline(BaseModel):
-    """The redline the answer set's author would send for one clause."""
+    """The redline an edit of one clause is compared against."""
 
-    gold: str = Field(description="The clause as the author would send it back, in full.")
+    gold: str = Field(description="The clause after the edit, in full.")
     mode: Literal["surgical", "fallback"] = Field(
         default="surgical",
         description="surgical: minimal edit inside the clause; fallback: swap in this approved clause.",

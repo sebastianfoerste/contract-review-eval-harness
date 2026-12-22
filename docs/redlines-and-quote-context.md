@@ -19,7 +19,7 @@ The input is one revised clause per edit (`schemas/redline-review.schema.json`):
 {"redlines": [{"clause_type": "notices", "revised": "Notices under this Agreement are effective on receipt by email at the address stated in the signature block."}]}
 ```
 
-The gold redlines (`redlines/<case>.json`, `schemas/gold-redlines.schema.json`) hold, for each clause the answer set flags, the redline its author would send, the phrases the fix must contain or remove, and why. Each clause is checked for:
+The gold redlines (`redlines/<case>.json`, `schemas/gold-redlines.schema.json`) hold, for each clause the answer set flags, the redline to compare against, the phrases the fix must contain or remove, and why. Each clause is checked for:
 
 | Check | What it measures | Issue code |
 | --- | --- | --- |

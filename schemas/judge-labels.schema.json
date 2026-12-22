@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/sebastianfoerste/contract-review-eval-harness/main/schemas/judge-labels.schema.json",
+  "$comment": "Also enforced when the labels are loaded: unique ids, and a split on every label or on none.",
+  "$defs": {
+    "JudgeLabel": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "human": {
+          "enum": [
+            "pass",
+            "fail"
+          ],
+          "title": "Human",
+          "type": "string"
+        },
+        "judge": {
+          "enum": [
+            "pass",
+            "fail"
+          ],
+          "title": "Judge",
+          "type": "string"
+        },
+        "split": {
+          "anyOf": [
+            {
+              "enum": [
+                "train",
+                "dev",
+                "test"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Split"
+        }
+      },
+      "required": [
+        "id",
+        "human",
+        "judge"
+      ],
+      "title": "JudgeLabel",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Paired labels for one question. `origin` says where the human labels come from.",
+  "properties": {
+    "question": {
+      "description": "The one pass/fail question the judge answers.",
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    },
+    "origin": {
+      "description": "synthetic marks invented labels that only show how the arithmetic works.",
+      "enum": [
+        "human",
+        "synthetic"
+      ],
+      "title": "Origin",
+      "type": "string"
+    },
+    "comment": {
+      "default": "",
+      "title": "Comment",
+      "type": "string"
+    },
+    "labels": {
+      "items": {
+        "$ref": "#/$defs/JudgeLabel"
+      },
+      "minItems": 1,
+      "title": "Labels",
+      "type": "array"
+    }
+  },
+  "required": [
+    "question",
+    "origin",
+    "labels"
+  ],
+  "title": "JudgeLabels",
+  "type": "object"
+}
