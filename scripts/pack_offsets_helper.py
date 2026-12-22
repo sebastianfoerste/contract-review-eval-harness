@@ -5,7 +5,7 @@ The annotation format locates every obligation by raw character offsets rather t
 clause number, because clause numbers move when a document is renumbered and offsets do
 not. Counting them by hand is miserable and error-prone, so this does it for you.
 
-    python3 offsets.py nda "Recipient shall not disclose"
+    python3 offsets.py nda "Northwind Materials GmbH"
     python3 offsets.py nda          reads quotes from stdin, one per line
 
 It prints start and end such that source[start:end] is exactly your quote. Copying out

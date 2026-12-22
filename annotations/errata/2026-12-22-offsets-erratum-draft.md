@@ -1,12 +1,14 @@
 **Draft. Not approved and not sent.** Note for the owner, to be removed before sending:
 
 - The owner decides whether this goes to Annotator B, and sets the date on sending. The
-  sent pack files under `annotations/pack/` are unchanged.
+  erratum changes no file under `annotations/pack/`.
 - The text below names no file outside the pack, because Annotator B works from the pack
   alone and the repository holds the answers being withheld.
 - `scripts/pack_offsets_helper.py` is corrected in the repository. `OFFSETS_CORRECTIONS` in
   `scripts/build_annotation_pack.py` records the exact difference from the file as sent, and
-  `tests/test_pack_offsets_helper.py` checks that there is no other.
+  `tests/test_pack_offsets_helper.py` checks that there is no other. The guideline text in
+  `scripts/build_annotation_pack.py` has the new example command as well; the sent
+  `ANNOTATOR_GUIDELINE.md` keeps the old one.
 
 ---
 
@@ -14,8 +16,8 @@
 
 To: Annotator B. From: the owner. Date: to be set on sending.
 
-This corrects one point in `offsets.py` as sent. The contracts, the guideline and the
-templates are exactly as sent, and nothing here says anything about their content.
+This corrects two points about `offsets.py` as sent. The contracts, the guideline and the
+templates stay exactly as sent, and nothing here assesses the agreements.
 
 ## What is wrong
 
@@ -27,6 +29,10 @@ single line and with a quote pasted together with its line break. The position i
 correct for the words you gave, but it may be in a different clause from the one you mean.
 
 Quotes that the script refused were refused correctly.
+
+The example command in the guideline and in the script, `python3 offsets.py nda "Recipient
+shall not disclose"`, shows only the form. Those words are not in the NDA, so the script
+answers that it cannot find them.
 
 ## What to do
 

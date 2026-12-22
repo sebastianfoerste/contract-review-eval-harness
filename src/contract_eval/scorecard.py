@@ -107,11 +107,11 @@ Adapter output for the `{case}` case, scored against `expected/{case}.json`.
 ## Two separate gates
 
 The evaluation threshold gate (`demo-regression-policy.v2`) detects regression against
-the deliberately imperfect bundled fixture. Passing it means nothing changed
-unexpectedly. It does not mean the output is fit for use.
+the deliberately imperfect bundled fixture. Passing it means the four scores it checks
+are still within their limits. It does not mean the output is fit for use.
 
-The release certificate is the eligibility decision. A green CI run is not an approved
-benchmark result.
+The release policy is the eligibility decision. The release certificate records it for
+the bundled reviews only. A green CI run is not an approved benchmark result.
 
 {HUMAN_REVIEW}
 ## Failure modes checked

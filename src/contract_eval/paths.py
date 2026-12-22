@@ -13,8 +13,9 @@ Resolution order, first match wins:
     3. the copy shipped inside the wheel
 
 The first rule is what every command did before the wheel carried the cases, so a
-checkout behaves exactly as it did. The layout helpers below are the only place that
-spells out a case's file names.
+checkout behaves exactly as it did. The layout helpers below spell out a case's file
+names; the stub adapter, the release certificate and several scripts build the same names
+themselves.
 """
 
 from __future__ import annotations

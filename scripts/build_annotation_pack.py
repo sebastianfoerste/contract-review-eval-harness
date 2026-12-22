@@ -4,9 +4,9 @@ Blindness is the whole value of the exercise. If Annotator B can see the existin
 gold, the aliases, the model output or the current severities, agreement statistics
 measure influence rather than independent judgment.
 
-The pack therefore carries only the contracts, the review context, the guideline and
-empty templates. Everything withheld is listed explicitly in the manifest so the
-exclusion can be audited rather than trusted.
+The pack therefore carries only the contracts, the review context, the guideline, empty
+templates, the offsets script and a list of primary-law references. Everything withheld is
+listed explicitly in the manifest so the exclusion can be audited rather than trusted.
 """
 
 import json
@@ -158,7 +158,7 @@ Counting offsets by hand is miserable, so the pack includes `offsets.py`. Copy t
 words you want, run it, and it returns the numbers:
 
 ```
-python3 offsets.py nda "Recipient shall not disclose"
+python3 offsets.py nda "Northwind Materials GmbH"
 ```
 
 It refuses to guess. A quote that matches twice comes back as ambiguous rather than
@@ -269,6 +269,9 @@ LEDGER_CORRECTIONS: tuple[tuple[str, str], ...] = (
 # the offsets of the wrong clause without saying so. tests/test_pack_offsets_helper.py
 # checks that the helper is the sent file plus exactly these replacements.
 OFFSETS_CORRECTIONS: tuple[tuple[str, str], ...] = (
+    # The example quoted words that are not in the NDA. The guideline text above has the
+    # new example too; the sent ANNOTATOR_GUIDELINE.md keeps the old one.
+    ('nda "Recipient shall not disclose"', 'nda "Northwind Materials GmbH"'),
     (
         """\
 of a rendered view often changes the whitespace, so a quote that does not match exactly

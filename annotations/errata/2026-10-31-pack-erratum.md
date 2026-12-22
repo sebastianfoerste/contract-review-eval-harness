@@ -1,5 +1,5 @@
 This file is the record of the corrections to the annotation pack as sent on
-2026-09-06; the sent pack files under `annotations/pack/` are unchanged.
+2026-09-06; it leaves the pack files under `annotations/pack/` untouched.
 
 # Erratum to the primary-law reference ledger (pack `blind-annotation-2026-09-02`, sent 2026-09-06)
 
@@ -75,4 +75,4 @@ read on 2026-10-31.
 
 Nothing already recorded becomes wrong. The pointer list exists so a statutory
 conclusion can cite its provision; these corrections widen it. The repository copy of
-the pack as sent is unchanged, and this erratum is the record of the difference.
+the ledger as sent is unchanged, and this erratum is the record of the difference.

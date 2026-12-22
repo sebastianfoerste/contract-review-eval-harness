@@ -210,14 +210,15 @@ scorecard shows the count; the JSON output lists the names in
   overlaps its region})`.
 - Denominator: none; it is a list.
 - Edge cases: a flagged clause with no anchor, or whose anchor is not found, is not
-  listed. A flag the gold set does not declare has no anchor and is already a risk
-  false positive. Ungrounded citations are no evidence. A grounded quote counts as
-  evidence whatever its length, so a one-word quote inside the clause satisfies this
-  row; that quote is caught by short citations instead. A review with no flags gives
-  an empty list. The citation's own `clause_type` plays no part. An answer set without
-  `clause_anchors` also gives an empty list, because nothing locates a clause; the
-  scorecard then shows `n/a` for this row and for span coverage, and says that
-  `risk.evidence` was not checked.
+  listed. A flag on a clause type the gold set does not declare has no anchor and is
+  already a risk false positive. A false-positive flag on a declared clause does have an
+  anchor, so it is listed here too when nothing in that clause is quoted. Ungrounded
+  citations are no evidence. A grounded quote counts as evidence whatever its length, so
+  a one-word quote inside the clause satisfies this row; that quote is caught by short
+  citations instead. A review with no flags gives an empty list. The citation's own
+  `clause_type` plays no part. An answer set without `clause_anchors` also gives an
+  empty list, because nothing locates a clause; the scorecard then shows `n/a` for this
+  row and for span coverage, and says that `risk.evidence` was not checked.
 - Release policy: requirement `risk.evidence`, the list must be empty. Otherwise review
   item `risk_flag_without_evidence`, so `HUMAN_REVIEW_REQUIRED`.
 
@@ -284,7 +285,7 @@ quotation. The floor is `MIN_QUOTE_WORDS` in `scorer.py`.
 - Edge cases: an ungrounded citation is a hallucination and is not counted here, so no
   citation is counted twice. A fragment such as `confiden` is grounded inside
   `confidential` and counts as one word. A review with no citations gives 0. Three
-  words is the lowest floor that clears every committed output: the shortest live
+  words is the highest floor that clears every committed output: the shortest live
   quote has three words and the shortest stub quote has four, so the floor changes no
   committed decision, and a floor of four would reject the live DPA output.
 - Release policy: requirement `citation.length`, value must be zero. Otherwise blocker
@@ -308,8 +309,9 @@ Share of the gold risks predicted at the gold severity.
 Policy `contract-review-eval.strict-legal-release-policy.v2.1`. The registry
 `REQUIREMENTS` in `src/contract_eval/release_certificate.py` is the single source of
 truth. Policy v2.1 is policy v2 plus `citation.length` and `risk.evidence`; a
-certificate issued under v2, whichever schema it carries, is still verified under the
-v2 registry.
+certificate issued under v2 is never re-decided under v2.1: it is verified under the v2
+registry, or for integrity only when it carries schema v2 and its inputs have since
+changed.
 
 | Requirement | Score | Condition | Class | Failure code |
 |---|---|---|---|---|
@@ -339,8 +341,9 @@ lawyer.
 
 ## Demo regression gate
 
-Policy `demo-regression-policy.v2`, applied by `regression_violations`. It is calibrated
-to the deliberately imperfect bundled stub, so it detects change, not fitness for use.
+Policy `demo-regression-policy.v2`, applied by `regression_violations`. Its limits are
+calibrated to the deliberately imperfect bundled stub. It detects a score that crosses
+one of them, not every change, and passing it does not mean an output is fit for use.
 `contract-eval evaluate` fails on a violation unless `--no-gate` is passed;
 `ReviewResult.failures("regression")` and the pytest plugin with `policy="regression"`
 use the same function. The plugin's default policy is the release policy.

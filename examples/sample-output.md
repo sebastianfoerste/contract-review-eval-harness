@@ -1,6 +1,6 @@
 # Sample output: NDA scorecard
 
-Produced by `make demo` (`uv run python -m contract_eval evaluate --case nda`). The stub
+Excerpt from the output of `make demo` (`uv run python -m contract_eval evaluate --case nda`). The stub
 model output is deliberately imperfect; this is the harness catching it.
 
 ```
@@ -20,9 +20,11 @@ model output is deliberately imperfect; this is the harness catching it.
 | Risk false positives | 1 | clauses flagged that the gold set does not treat as risks |
 | Risk missed | 1 | gold risks the review did not flag |
 | Duplicate / conflicting flags | 0 / 0 | predictions collapsing onto one clause |
+| Risk flags without evidence | 0 | flagged clauses with no grounded citation inside them |
 | Span coverage | 0.73 | gold clauses with a grounded citation inside them |
 | Citation grounding | 0.89 | 8/9 quotes matched as an exact span of the normalised source |
 | Hallucination count | 1 | cited quotes not grounded in the source |
+| Short citations | 0 | grounded quotes shorter than three words |
 | Risk-flag accuracy (legacy) | 0.50 | blind to false positives; excluded from release decisions |
 ```
 

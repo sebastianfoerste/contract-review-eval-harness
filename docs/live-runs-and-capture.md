@@ -22,14 +22,16 @@ The default path is a deterministic stub. The optional live adapter can score ou
 ```bash
 uv sync --extra live
 export ANTHROPIC_API_KEY=...
-uv run python -m contract_eval robustness --live --runs 3 --out live-results
+uv run python -m contract_eval evaluate --case all --live --out live-results
 ```
 
 The model is selectable, so the same gold set can be replayed across versions and
 compared. Pass `--model`, or set `CONTRACT_EVAL_MODEL`; the default is
 `claude-opus-5`. Reasoning effort is set with `CONTRACT_EVAL_EFFORT` (default
-`high`) and is recorded in every capture, because it changes the output and a
-score is not comparable across two runs that used different levels.
+`high`) and applies to the Anthropic adapters only. It changes the output, so a score is
+not comparable across two runs that used different levels. Those adapters' captures
+record it, except a case capture of a failed call. `evaluate --live` writes no capture
+and its `run-provenance.json` does not record the level, so note it with the scores.
 
 ```bash
 uv run python -m contract_eval evaluate --case all --live --model claude-opus-5
@@ -121,10 +123,10 @@ export CONTRACT_EVAL_USD_PER_MTOK_OUTPUT=15.00
 ```
 
 `cost` then carries the estimate together with the prices and token counts it was
-computed from, so it can be recomputed from the capture alone. It is `null` when either
-price is unset or the provider reported no token counts (the stub and the command
-adapter report none). Captures written before these fields existed omit them, and their
-integrity digests verify unchanged.
+computed from, so it can be recomputed from the capture alone. It is left out of the file
+when either price is unset or the provider reported no token counts (the stub and the
+command adapter report none). Captures written before these fields existed also omit them,
+and their integrity digests verify unchanged.
 
 `score-output` re-scores captured bytes offline through the same `score_review` a live
 run uses, so a replayed number proves something about the published one. Current-input
@@ -136,8 +138,9 @@ what it found in the harness rather than in the model. One captured adapter outp
 scored twice, with clause aliasing off and on. Identical bytes scored 0.522 and 0.783
 clause F1 on the NDA, because clause-type labels were being compared by string equality.
 Aliasing raises every score but does not solve it: recall reaches at most 0.818, the map
-does not transfer between runs, and it cannot express a gold clause the model split in
-two.
+does not transfer between runs, and when the model splits one gold clause in two, mapping
+both halves onto it turns their risk flags into a duplicate, or a conflict if the
+severities differ.
 
 `span_coverage` measures the same output without reference to labels. Every gold clause
 carries a verbatim anchor locating it in the source, each clause owns the region up to

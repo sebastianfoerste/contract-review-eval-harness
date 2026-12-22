@@ -5,8 +5,9 @@ a v2 gold set, with conversion logic living in scripts so only fixtures could cr
 between them. A real v1 review, including every legacy capture, could not enter the
 evidence-bound path at all.
 
-Treating v1 as an input format rather than a parallel system removes that. There is one
-internal representation, and v1 is upgraded at the boundary.
+Treating v1 as an input format rather than a parallel system removes that. The
+evidence-bound path has one internal representation, and v1 is upgraded at its boundary;
+`score_review` still scores v1 directly.
 
 The upgrade is lossy in one direction only, and deliberately so: v1 has no citation ids
 and no evidence links, so they are synthesised from the single thing v1 uses to relate a

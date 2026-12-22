@@ -113,7 +113,7 @@ select = ["E4", "E7", "E9", "F"]
 files = ["src/contract_eval"]
 
 [tool.pytest.ini_options]
-# examples/ holds a test file for users to copy; tests/test_api.py runs it.
+# examples/ holds a test file for users to copy; tests/test_pytest_plugin.py runs it.
 testpaths = ["tests"]
 # pytest 9 strict mode: an unknown marker, a misspelt option here or an xfail that
 # passes is an error, not a warning. A warning raised by the suite is an error too.

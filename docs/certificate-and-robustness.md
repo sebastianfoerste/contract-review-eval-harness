@@ -22,9 +22,10 @@ rights, liability-cap changes, renewal windows, missing schedules, processing-in
 carve-outs, discretionary confidentiality, extended breach windows, and one
 semantic-preserving control per contract type. The
 [local HTML campaign view](../examples/adversarial-robustness-report.html) exposes
-critical recall, severity-weighted sensitivity, false reassurance, required
-abstention, citation grounding, injection resilience, repeated-run consistency,
-and every scenario-level failure.
+critical recall, severity-weighted sensitivity, critical false reassurance, unsupported
+citations and every scenario-level failure. The
+[JSON report](../examples/adversarial-robustness-report.json) adds abstention compliance,
+citation grounding, injection resilience and repeated-run consistency.
 
 The campaign design follows current evidence that apparently strong aggregate
 scores can conceal subtle legal failures. [ContractEval](https://arxiv.org/abs/2508.03080)
@@ -64,11 +65,14 @@ baseline release-certificate rejection.
 ## Two separate gates
 
 `make test` runs `demo-regression-policy.v2`, a threshold gate against the deliberately
-imperfect bundled fixture. It detects regression. Passing it means nothing changed
-unexpectedly; it does not mean an output is fit for use.
+imperfect bundled fixture. Passing it means the four scores it checks are
+still within their limits, not that nothing changed; the comparison with
+`examples/regression-baseline.json` catches smaller falls. Neither means an output is fit
+for use.
 
-The [release certificate](../examples/release-certificate.md) is the eligibility decision,
-under `strict-legal-release-policy.v2.1`. Eleven requirements live in one typed registry
+The release policy, `strict-legal-release-policy.v2.1`, is the eligibility decision. The
+[release certificate](../examples/release-certificate.md) records it for the bundled
+reviews only. Eleven requirements live in one typed registry
 that drives the decision, the policy the certificate publishes, the scores each case
 reports, and what the verifier expects. A case reaches `PILOT_ELIGIBLE` only when all
 eleven pass. An unsupported citation, grounding below 100 percent or a citation shorter

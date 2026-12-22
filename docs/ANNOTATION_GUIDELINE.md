@@ -10,7 +10,7 @@ next case.
 
 ## What a case is
 
-A case is four files and one entry:
+A case is four files, one entry and a v2 draft generated from the answer set (`annotations/drafts/<case>.candidate.v2.json`):
 
 ```text
 data/<case>_sample.md        the synthetic agreement
@@ -114,12 +114,13 @@ failure this harness exists to catch, reintroduced inside the benchmark.
 Validation is structural only. The tests assert that every alias target is a declared
 clause type and that no alias shadows a canonical name. They cannot tell whether an
 alias is a genuine synonym: mapping `termination` onto `audit_rights` passes every
-automated check. Aliases are therefore manually reviewed, and the written defence of
-each one is the actual control.
+automated check. Aliases are therefore manually reviewed, and that review is the
+actual control. The gold sets do not record a reason for each alias.
 
 Two aliases collapsing onto the same clause are reported as duplicates, and a duplicate
 carrying a different severity is reported as a conflict. A review that flags one clause
-both high and low contradicts itself and is not treated as agreeing with the gold set.
+both high and low contradicts itself: the first flag is the one scored, and the conflict
+sends the case to human review.
 
 ### Known limitation
 
@@ -128,12 +129,13 @@ whatever vocabulary the last run happened to use. Runs on 2026-08-28 and 2026-09
 produced different labels for the same clauses, so a map built from the first did not
 transfer to the second.
 
-A one-to-one map also cannot express a granularity difference. On the DPA case a model
+Aliases do not settle a granularity difference either. On the DPA case a model
 returned `data_breach_notification` and `dpia_assistance` as two clauses where the gold
-set carries a single `breach_and_dpia_assistance`; no set of synonyms fixes that.
+set carries a single `breach_and_dpia_assistance`. Mapping both names onto it turns their
+risk flags into a duplicate, or a conflict if the severities differ.
 
-Label-based clause scores are therefore a lower bound on coverage, and should be read
-with `span_coverage` beside them.
+Label-based clause scores can therefore understate coverage, and correct labels with no
+quote behind them overstate it, so they should be read with `span_coverage` beside them.
 
 ## Writing clause anchors
 

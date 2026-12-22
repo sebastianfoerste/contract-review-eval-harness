@@ -488,7 +488,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 20px; font-size: 0.875r
     <div class="prose">
       <p class="eyebrow">Worked example</p>
       <h2 id="example">Grading the bundled NDA review</h2>
-      <p style="margin-top:12px">The repository ships an AI review of the NDA that is wrong on purpose, so you can watch the grader catch each mistake. Everything below comes from the real files.</p>
+      <p style="margin-top:12px">The repository ships a stored stand-in for an AI review of the NDA. It is not the output of a model run, and it is wrong on purpose, so you can watch the grader catch each mistake. Everything below comes from the real files.</p>
     </div>
 
     <div class="prose" style="margin-top:12px">
@@ -651,7 +651,7 @@ uv sync</pre><button class="copy" type="button" data-target="cmd-setup">Copy</bu
       <div><dt><a href="https://sebastianfoerste.github.io/contract-review-eval-harness/playground/">Browser playground</a></dt><dd>Paste a review into a web page and score it, with nothing installed.</dd></div>
       <div><dt><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/ci.md">GitHub Action</a></dt><dd>Make another project's automated checks fail on a REJECT.</dd></div>
       <div><dt><a href="https://sebastianfoerste.github.io/contract-review-eval-harness/leaderboard.html">Leaderboard</a></dt><dd>Every review output stored in the repository, scored by the same rules and ranked.</dd></div>
-      <div><dt><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/MATTER_EVALUATION.md">Matters</a></dt><dd>Reviews that span several documents and rounds, scored document by document.</dd></div>
+      <div><dt><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/MATTER_EVALUATION.md">Matters</a></dt><dd>Reviews that span several documents and rounds, with each quote checked against the document it names.</dd></div>
       <div><dt><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/candidates/mycounsel/README.md">My Counsel track</a></dt><dd>A separate, stricter experiment setup with blind annotation, adjudication between two annotators and a spending ledger.</dd></div>
     </dl>
   </section>
@@ -664,7 +664,7 @@ uv sync</pre><button class="copy" type="button" data-target="cmd-setup">Copy</bu
     <ol class="reading">
       <li><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/data/nda_sample.md">data/nda_sample.md</a><span>The contract. Eleven short sections you can read in two minutes.</span></li>
       <li><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/expected/nda.json">expected/nda.json</a><span>The answer key. Read <code>severity_rationale</code> for the lawyer's reasoning on each risk.</span></li>
-      <li><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/fixtures/nda_stub.json">fixtures/nda_stub.json</a><span>The flawed review. Its <code>_comment</code> lists every planted mistake.</span></li>
+      <li><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/fixtures/nda_stub.json">fixtures/nda_stub.json</a><span>The flawed review. Its <code>_comment</code> describes the planted mistakes, except the false alarm on governing law.</span></li>
       <li><a href="https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/src/contract_eval/scorer.py">src/contract_eval/scorer.py</a><span>The grading logic, written as small functions with tests.</span></li>
     </ol>
   </section>

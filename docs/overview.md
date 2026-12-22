@@ -65,7 +65,7 @@ The same stub reaches 0.95 to 0.96 clause F1 on all three bundled contracts, aga
 - Your own pass/fail judge against human labels, and repeated runs against each other. See [judge calibration and consistency](judge-calibration-and-consistency.md).
 - Matter review: several documents read for one client, scored on conflicts between them, the position to take on each term, and the questions the file cannot answer. It runs from a checkout, and the first matter's answers are drafts. See [matter evaluation](MATTER_EVALUATION.md).
 
-`make test` is a regression gate, not an approval: a green CI run is not an approved benchmark result. The release certificate is the eligibility decision. See [certificate and robustness](certificate-and-robustness.md).
+`make test` is a regression gate, not an approval: a green CI run is not an approved benchmark result. The release policy is the eligibility decision, and the release certificate records it for the bundled reviews. See [certificate and robustness](certificate-and-robustness.md).
 
 ## More commands
 
@@ -76,7 +76,7 @@ make robustness && make robustness-check              # adversarial campaign
 make matter-demo                                      # matter pipeline on a toy matter
 ```
 
-Optional live-model run (needs `uv sync --extra live` and `ANTHROPIC_API_KEY`; see [live runs](live-runs-and-capture.md)). Other providers run through `--adapter openai-compatible --base-url <url> --model <id>` (OpenAI, Azure, Mistral, vLLM, Ollama), and `--adapter command --command 'python my_wrapper.py'` wraps your own product. Set `CONTRACT_EVAL_USD_PER_MTOK_INPUT` and `_OUTPUT` to record a cost estimate next to the latency in each capture.
+Optional live-model run (needs `uv sync --extra live` and `ANTHROPIC_API_KEY`; see [live runs](live-runs-and-capture.md)). Other providers run through `--adapter openai-compatible --base-url <url> --model <id>` (OpenAI, Azure, Mistral, vLLM, Ollama), and `--adapter command --command 'python my_wrapper.py'` wraps your own product. Captures written by `capture_attempt` (Python only; no command calls it yet) record the latency and, when `CONTRACT_EVAL_USD_PER_MTOK_INPUT` and `_OUTPUT` are both set and the provider reports token counts, a cost estimate.
 
 ## Demo and links
 
@@ -134,9 +134,9 @@ Open tools by [@sebastianfoerste](https://github.com/sebastianfoerste) that trea
 
 - **Synthetic data.** Every contract under `data/` and every matter document under `matters/` is fabricated for evaluation. No real agreement, client or personal data.
 - **Single annotator.** The gold sets encode one reviewer's judgment; no second-annotator review or blind adjudication yet. The blind pack was sent on 2026-09-06 and has not come back. That reviewer is a hard external dependency for gold schema v2.
-- **Bounded scope.** Three contract types (NDA, SaaS, DPA), thirty-two clause types and eighteen perturbations. Not a general contract-understanding benchmark.
+- **Bounded scope.** Three contract types (NDA, SaaS, DPA), thirty-two expected clauses of twenty-nine types and eighteen perturbations. Not a general contract-understanding benchmark.
 - **Review-gated, not legal advice.** Every flagged risk and citation must be confirmed by a qualified lawyer. Pilot eligibility never authorizes autonomous contract reliance.
 - Live-model output is non-deterministic; a committed live run is a dated snapshot, not a stable benchmark.
-- [Legal currency ledger](legal-currency.md): every legal proposition the gold sets and documentation state, with its source and the date it was last verified.
+- [Legal currency ledger](legal-currency.md): the provisions the gold sets and documentation cite, each with its source and the date it was last verified.
 
 Human-authored legal judgment: AI tools assisted the implementation. The gold answer sets, risk taxonomy, clause types and grounding rules are the author's. Four NDA severity rationales were redrafted with AI assistance in October 2026, and the author adopted them after a check against the statutes. The six documents written for the first matter were drafted with AI assistance, as [matter evaluation](MATTER_EVALUATION.md) records. Stack: Python, Pydantic, pytest, uv. See [SECURITY.md](../SECURITY.md), [PRIVACY.md](../PRIVACY.md), [CONTRIBUTING.md](../CONTRIBUTING.md), [LICENSE](../LICENSE).
