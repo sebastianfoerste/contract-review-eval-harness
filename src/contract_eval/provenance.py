@@ -2,9 +2,9 @@
 
 A score is only reproducible if three things travel with it: which adapter output
 was scored, which gold sets it was scored against, and which scorer produced the
-numbers. Conflating them hides re-scoring: the 2026-08-28 adapter output was
-re-scored on 2026-08-31 under a changed scorer, and only separate fields make that
-visible.
+numbers. Conflating them hides what changed: the retracted 2026-08-28 report
+presented two separate model outputs as one output scored twice, and only separate fields
+make such a mix-up visible.
 """
 
 from __future__ import annotations

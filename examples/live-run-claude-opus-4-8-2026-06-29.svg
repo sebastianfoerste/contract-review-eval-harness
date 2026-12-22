@@ -26,7 +26,7 @@
   <text x="638" y="150" fill="#e2e8f0" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="18" font-weight="700">Gate result</text>
   <text x="638" y="188" fill="#f87171" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="34" font-weight="800">FAILED</text>
   <text x="638" y="224" fill="#cbd5e1" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="15">F1 threshold: 0.85</text>
-  <text x="638" y="252" fill="#cbd5e1" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="15">Three live calls observed</text>
+  <text x="638" y="252" fill="#cbd5e1" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="15">Three live runs observed</text>
   <text x="638" y="280" fill="#cbd5e1" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="15">Output is non-deterministic</text>
 
   <rect x="42" y="338" width="818" height="44" rx="6" fill="#0f172a" stroke="#334155"/>

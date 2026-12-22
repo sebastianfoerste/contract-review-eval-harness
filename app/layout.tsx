@@ -7,7 +7,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Contract review bench",
   description:
-    "Score an AI contract review against lawyer-written answer sets for three synthetic contracts. Not legal advice.",
+    "Score an AI contract review against answer sets decided by a lawyer for three synthetic contracts. Not legal advice.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <main id="main">{children}</main>
           <footer>
             <p>
-              The bench scores with the harness scorer, unchanged. Answer sets stay the lawyer-written files shipped with the three bundled cases.
+              The bench scores with the harness scorer, unchanged. Answer sets stay the ones a lawyer decided, shipped with the three bundled cases.
               A pilot-eligible result supports a supervised pilot at most. A lawyer still confirms every flag and citation.
             </p>
           </footer>

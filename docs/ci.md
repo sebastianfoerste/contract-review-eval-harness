@@ -5,13 +5,14 @@ Three ways to fail a build when a contract review regresses, from least to most 
 ## 1. The GitHub Action
 
 The repository root is a composite action. It installs `contract-eval` from the action's
-own checkout (no PyPI needed), runs [`contract-eval score`](score-your-own-tool.md) on
+own checkout (contract-eval itself need not be on PyPI; its dependencies are
+still downloaded), runs [`contract-eval score`](score-your-own-tool.md) on
 every review file you name, writes a summary table and each scorecard to the job
 summary, and fails the step on `REJECT`.
 
 ```yaml
 - name: Score the reviews
-  uses: sebastianfoerste/contract-review-eval-harness@8d43239e9cc9bc2885c9b6a4f143740810753110 # main as of 2026-10-30
+  uses: sebastianfoerste/contract-review-eval-harness@cc879e83ea5a6c59e0024746806e1c7e36759d97 # main as of 2026-12-22
   with:
     reviews: reviews/*.json
     case: nda

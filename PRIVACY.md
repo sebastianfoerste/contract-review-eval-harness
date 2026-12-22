@@ -1,6 +1,10 @@
 # Privacy
 
-This harness processes no personal data and no client data.
+The package, the GitHub Action and the playground collect no personal data, and this
+repository holds no client data. The web bench (`app/`, `webapp/`) sends a pasted review
+to the bench's server. For a signed-in viewer it stores the scoring result, the label,
+the time and the viewer's account id in its database, but not the review text. The result
+does repeat the name of any clause that the review flags and the answer set does not.
 
 - Every contract under `data/` and every document under `matters/` is synthetic and invented for evaluation. Party names are fictional.
 - The default offline path transmits nothing. The deterministic stub reads bundled fixtures only.
@@ -19,7 +23,7 @@ and the default is `stub`.
   `fixtures/<case>_stub.json` and makes no network call.
 - **`anthropic`** (`--live`): the contract text goes to the Anthropic API inside the
   prompt, through the Anthropic SDK. The key is read from `ANTHROPIC_API_KEY`; if that
-  variable is unset, the adapter reads it from a `.env` file three directories above
+  variable is unset, the adapter reads it from a `.env` file two directories above
   the installed package when one exists: the repository root in a checkout or an
   editable install, the environment's `lib/pythonX.Y` directory in a wheel install. A
   run never logs, stores or writes the key into a capture.

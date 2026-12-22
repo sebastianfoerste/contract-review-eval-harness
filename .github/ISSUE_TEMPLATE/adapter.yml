@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         An adapter implements the `Adapter` protocol in `src/contract_eval/adapters/base.py`:
-        `review(source_text, case)` returns a `ReviewOutput`, and `capture(source_text, case)` returns the request, the response and the raw text.
+        `review(source_text, case)` returns a `ReviewOutput`, `review_v2(source_text, case)` returns a `ReviewOutputV2`, and `capture(source_text, case)` returns the request, the response and the raw text.
         `src/contract_eval/adapters/live.py` is the reference for an adapter that calls a provider.
 
         The default path stays offline: the stub adapter and the bundled fixtures, with no network call and no API key.

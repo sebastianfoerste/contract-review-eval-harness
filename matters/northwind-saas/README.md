@@ -18,7 +18,7 @@ company, person or agreement is represented.
 | `vendor_response` | counterparty response | 2 | `documents/vendor_response.md` |
 | `client_update` | client instruction | 2 | `documents/client_update.md` |
 
-The three contracts are the certified cases of this repository, referenced in place
+The three contracts are the bundled cases of this repository, referenced in place
 and unchanged. Their single-contract answers under `expected/` are not affected.
 
 ## Rounds
@@ -50,8 +50,9 @@ does so already. A held-out comparison between conditions on frozen answers ther
 rests on round 2 or a second matter.
 
 The documents contain deliberate tensions between the contracts, the vendor's
-statements and the client's position. They are not listed anywhere in this repository,
-so that the answers are written from the documents and not from a list.
+statements and the client's position. Outside the answers under `expected/` they are
+not listed in this repository, so that the answers are written from the documents and not
+from a list.
 
 See [`docs/MATTER_EVALUATION.md`](../../docs/MATTER_EVALUATION.md) for the method and
 for how to write the answers.

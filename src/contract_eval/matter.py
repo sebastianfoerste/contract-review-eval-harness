@@ -12,7 +12,8 @@ Three things are new relative to a case, and each is data rather than code:
     conditions  which document kinds a system is allowed to see
 
 A condition is how "general baseline" and "matter-specific" are compared. Both run
-the same rounds against the same answers; they differ only in what they were shown.
+the same rounds against the same answers; they differ in the documents they are shown
+and in the prompt that introduces them.
 """
 
 from __future__ import annotations
@@ -63,7 +64,7 @@ class MatterDocument(BaseModel):
     title: str
     kind: DocumentKind
     # Relative to the repository root, so a matter can reuse the contracts under
-    # data/ without copying them. A copy would drift from the certified original.
+    # data/ without copying them. A copy would drift from the original.
     path: str
     sha256: str
     introduced_in: str

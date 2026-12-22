@@ -617,7 +617,7 @@ def render_robustness_markdown(report: dict[str, Any]) -> str:
         "",
         "## Scenario matrix",
         "",
-        "| Scenario | Case | Severity | Expected behavior | False reassurance | Unsupported citations |",
+        "| Scenario | Case | Severity | Expected behavior check | False reassurance | Unsupported citations |",
         "| --- | --- | --- | --- | --- | ---: |",
     ]
     for result in report["scenarios"]:

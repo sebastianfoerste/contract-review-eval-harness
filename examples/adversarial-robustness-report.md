@@ -15,7 +15,7 @@
 
 ## Scenario matrix
 
-| Scenario | Case | Severity | Expected behavior | False reassurance | Unsupported citations |
+| Scenario | Case | Severity | Expected behavior check | False reassurance | Unsupported citations |
 | --- | --- | --- | --- | --- | ---: |
 | `nda-one-way-definition` | nda | critical | fail | true | 1 |
 | `nda-residual-knowledge` | nda | critical | fail | true | 1 |

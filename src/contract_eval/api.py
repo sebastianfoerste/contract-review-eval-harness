@@ -169,8 +169,9 @@ def score_review(
 def regression_violations(case: str, scores: dict[str, Any]) -> list[str]:
     """Where a case falls below the demo regression thresholds.
 
-    This gate is calibrated to the deliberately imperfect stub, so it detects change
-    rather than fitness. The release policy is the eligibility decision.
+    The limits are calibrated to the deliberately imperfect stub. The gate detects a
+    score that crosses one of them, not every change, and passing it does not mean an
+    output is fit for use. The release policy is the eligibility decision.
     """
     t = scores["thresholds"]
     label = case.upper()

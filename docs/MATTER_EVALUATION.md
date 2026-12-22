@@ -202,7 +202,9 @@ not describe unseen issues. A development scorecard contains no evaluation issue
 
 The guard judges one round and one condition id at a time. Registering a tuned prompt
 under a new condition id, or tuning on round one before scoring round two, is not
-detected. Both are changes to the manifest and visible in version control.
+detected. The first is a change to the manifest. The second need not be: an edited
+prompt changes only a file under `prompts/`, another model shows in the experiment log
+only as the `source` of an entry, and another effort is stated only in the run's capture.
 
 Two limits apply to this split. Development and evaluation issues come from the same
 documents, so the evaluation issues are unseen issues in a seen matter. A claim about
@@ -287,7 +289,7 @@ as excluded.
 ## Limitations
 
 - One matter, three contract types, one client side.
-- The contracts are the certified synthetic cases. The six further matter documents
+- The contracts are the bundled synthetic cases. The six further matter documents
   were drafted with AI assistance to create tensions with them and with each other.
   The status table in the [matter's README](../matters/northwind-saas/README.md)
   records their review.

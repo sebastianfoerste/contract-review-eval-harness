@@ -15,8 +15,10 @@ of unknown origin is its own configuration, identified by its content.
 
 The guard has limits it does not hide. It judges one round and one condition id at a
 time. A tuned prompt registered under a new condition id, or tuning on one round
-before scoring the next, is not detected here; both are changes to the manifest and
-visible in version control.
+before scoring the next, is not detected here. The first is a change to the manifest. The
+second need not be: an edited prompt changes only a file under `prompts/`, another model
+shows in the experiment log only as the `source` of an entry, and another effort is
+stated only in the run's capture.
 """
 
 from __future__ import annotations

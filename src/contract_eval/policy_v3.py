@@ -7,7 +7,7 @@ would produce a stricter-looking instrument whose stricter judgment is still a s
 unreviewed opinion.
 
 `evaluate_v3` therefore refuses any gold set whose annotation status is not `frozen`
-and whose adjudication is not `complete`. The refusal is the feature: it is what stops
+or whose adjudication is not `complete`. The refusal is the feature: it is what stops
 the machinery being switched on before the second annotator exists.
 """
 

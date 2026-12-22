@@ -1,7 +1,7 @@
 """The adapter protocol.
 
-`review()` is the original contract and stays: the robustness campaign calls it
-thousands of times across mutated sources and has no use for capture envelopes.
+`review()` is the original contract and stays: the robustness campaign calls it for
+every base and mutated contract, once per run, and has no use for capture envelopes.
 
 `capture()` is the provenance-carrying path. It returns what was asked, what came
 back, and the raw text, so the caller can persist evidence before parsing. `review()`

@@ -17,6 +17,11 @@ does, and how to report a problem.
 - **The browser playground** on the results site: a web worker loads the Pyodide
   runtime from the jsDelivr CDN and the package wheel from the site, then scores a
   pasted review inside the browser. The review is not uploaded.
+- **The web bench** (`app/`, `webapp/`): a Next.js server that receives a pasted review
+  and scores it with the package. For a signed-in viewer it stores the scoring result, the
+  label, the time and the account id in a Postgres database, not the review text. The
+  result does repeat the name of any clause that the review flags and the answer set
+  does not.
 - **The adapters** that turn a contract into a review. `stub` (the default) reads
   bundled fixtures. `anthropic` (`--live`) sends the contract text to the Anthropic API.
   `openai-compatible` sends it to the configured base URL, `https://api.openai.com/v1`
@@ -27,7 +32,7 @@ does, and how to report a problem.
 ## Default path
 
 The default path makes no network call to a model provider and needs no API key: the
-deterministic stub adapter is scored against bundled fixtures. All contracts under
+deterministic stub adapter is scored against bundled answer sets. All contracts under
 `data/` are fabricated; no real agreement or client data is processed. The Anthropic
 SDK is an optional, lazily imported dependency, so the default path never imports it.
 
@@ -50,7 +55,7 @@ Report it through the repository's Security tab, "Report a vulnerability":
 <https://github.com/sebastianfoerste/contract-review-eval-harness/security/advisories/new>.
 Private vulnerability reporting is enabled, so the report and any exploit details are
 visible only to you and the owner until a fix is published. Name the affected
-component (package, Action, playground or an adapter) and the version or commit. Leave
+component (package, Action, playground, web bench or an adapter) and the version or commit. Leave
 live credentials out even there; a redacted example is enough. Do not open a public
 issue for an exploitable problem. A dependency advisory with no exploit can still be
 reported as an ordinary issue.

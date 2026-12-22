@@ -162,7 +162,7 @@ def count_hallucinations(source_text: str, citations: list[Citation]) -> int:
 
 # Grounding is a substring match, so a one-word quote such as `the` is grounded in
 # any contract, and the review items that depend on where a quote sits are then
-# satisfied by text that quotes nothing in particular. Three words is the lowest
+# satisfied by text that quotes nothing in particular. Three words is the highest
 # floor that still clears every committed output: the shortest live quote is
 # "available on request" (3 words, DPA) and the shortest stub quote is
 # "99 5 monthly uptime" (4 words). A floor of four would turn the live DPA capture
