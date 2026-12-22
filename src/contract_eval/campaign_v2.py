@@ -235,11 +235,11 @@ def verify_against_sources(
 
 
 def verify_gold_hashes(campaign: CampaignV2, gold_texts: dict[str, str]) -> None:
-    """Fail when a recorded gold hash no longer matches the committed draft.
+    """Fail when a recorded gold hash no longer matches the committed gold.
 
-    The generator records text_sha256 of each draft's UTF-8 text. verify_against_sources
-    only sees the parsed gold, which cannot reproduce that hash, so this takes the draft
-    text as read from disk.
+    The generator records text_sha256 of each gold file's UTF-8 text. verify_against_sources
+    only sees the parsed gold, which cannot reproduce that hash, so this takes the text as
+    read from disk.
     """
     unrecorded = sorted(set(gold_texts) - set(campaign.gold_sha256))
     if unrecorded:

@@ -156,7 +156,7 @@ def capture_attempt(
         raise CaptureFailure("response truncated", capture, path)
 
     try:
-        output = _parse(raw_text)
+        output = _parse(raw_text, whole_reply=getattr(adapter, "whole_reply_is_the_review", False))
     except Exception as exc:
         capture = capture.model_copy(update={
             "state": "parse_error",
@@ -180,7 +180,9 @@ def _elapsed(started: float) -> float:
     return round(time.perf_counter() - started, 3)
 
 
-def _parse(raw_text: str) -> ReviewOutput:
+def _parse(raw_text: str, *, whole_reply: bool = False) -> ReviewOutput:
+    if whole_reply:
+        return ReviewOutput.model_validate_json(raw_text)
     start, end = raw_text.find("{"), raw_text.rfind("}")
     if start == -1 or end == -1:
         raise ValueError("no JSON object found in response")

@@ -5,6 +5,7 @@ adapter must show a model only what its condition allows and keep the raw respon
 A reviewer session must be bound to one output and say what kind of evidence it is.
 """
 
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -13,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
+from contract_eval.adapters import live
 from contract_eval.adapters.matter import STUB_MODEL, LiveMatterAdapter, render_prompt
 from contract_eval.matter import MatterReview, load_matter
 from contract_eval.matter_cli import evaluate_matter, render_matter
@@ -239,12 +241,18 @@ def test_a_named_log_takes_the_place_of_the_default_one(toy_copy, tmp_path):
 # --------------------------------------------------------------------- live adapter
 
 
+@pytest.fixture(autouse=True)
+def _schema_without_the_sdk(monkeypatch):
+    """The SDK is an optional extra; `tests/test_live_sdk_contract.py` covers its schema."""
+    monkeypatch.setattr(live, "output_schema", lambda model: model.model_json_schema())
+
+
 class FakeMessages:
     def __init__(self, raw_text: str, stop_reason: str = "end_turn") -> None:
         self.calls: list[dict] = []
         self._raw_text, self._stop_reason = raw_text, stop_reason
 
-    def parse(self, **kwargs):
+    def create(self, **kwargs):
         self.calls.append(kwargs)
         return SimpleNamespace(
             content=[SimpleNamespace(type="text", text=self._raw_text)],
@@ -283,7 +291,10 @@ def test_the_live_adapter_requests_the_schema_and_keeps_the_raw_response(toy_cop
     review = adapter.review(loaded, "round1", "matter")
 
     call = client.messages.calls[0]
-    assert call["output_format"] is MatterReview
+    assert call["output_config"] == {
+        "effort": live._EFFORT,
+        "format": {"type": "json_schema", "schema": MatterReview.model_json_schema()},
+    }
     assert call["model"] == "fake-model"
     assert call["messages"][0]["content"] == render_prompt(loaded, "round1", "matter")
     assert len(review.conflicts) == 2
@@ -304,7 +315,10 @@ def test_a_truncated_response_is_captured_and_never_scored(toy_copy):
     adapter = LiveMatterAdapter(model="m", client=fake_client("{", stop_reason="max_tokens"))
     with pytest.raises(RuntimeError, match="truncated"):
         adapter.review(load_matter("toy", toy_copy), "round1", "matter")
-    assert list((toy_copy / "captures" / "matters" / "toy").glob("*.json"))
+    (path,) = (toy_copy / "captures" / "matters" / "toy").glob("*.json")
+    capture = json.loads(path.read_text())
+    assert (capture["status"], capture["error_type"]) == ("failed", "RuntimeError")
+    assert (capture["stop_reason"], capture["raw_text"]) == ("max_tokens", "{")
 
 
 def test_a_complete_reply_cut_off_at_the_token_limit_is_never_scored_later(toy_copy):
@@ -315,7 +329,7 @@ def test_a_complete_reply_cut_off_at_the_token_limit_is_never_scored_later(toy_c
             load_matter("toy", toy_copy), "round1", "matter"
         )
     capture = next((toy_copy / "captures" / "matters" / "toy").glob("*.json"))
-    assert json.loads(capture.read_text())["status"] == "returned"
+    assert json.loads(capture.read_text())["status"] == "failed"
     with pytest.raises(ValueError, match="token limit"):
         evaluate_matter(
             "toy", "round1", root=toy_copy, conditions=["matter"],
@@ -324,26 +338,46 @@ def test_a_complete_reply_cut_off_at_the_token_limit_is_never_scored_later(toy_c
 
 
 def test_a_call_that_raises_inside_the_sdk_still_leaves_a_capture(toy_copy):
-    """The SDK validates against the schema inside the call, so nothing may come back."""
+    """A provider or transport error: nothing came back, and the attempt still counts."""
 
     class Raising:
-        def parse(self, **kwargs):
-            raise ValueError("response did not match the schema")
+        def create(self, **kwargs):
+            raise ConnectionError("connection reset")
 
     adapter = LiveMatterAdapter(model="m", client=SimpleNamespace(messages=Raising()))
-    with pytest.raises(ValueError, match="did not match"):
+    with pytest.raises(ConnectionError, match="reset"):
         adapter.review(load_matter("toy", toy_copy), "round1", "matter")
 
     captures = list((toy_copy / "captures" / "matters" / "toy").glob("*.json"))
     assert len(captures) == 1
     record = json.loads(captures[0].read_text())
-    assert (record["status"], record["error_type"]) == ("failed", "ValueError")
+    assert (record["status"], record["error_type"]) == ("failed", "ConnectionError")
     assert "raw_text" not in record
+    _refused_as_a_failed_attempt(toy_copy, captures[0])
 
+
+@pytest.mark.parametrize("reply", ["I cannot review this matter.", '{"conflicts": "none"}', ""])
+def test_a_reply_that_is_no_review_is_a_failed_attempt_that_keeps_its_text(toy_copy, reply):
+    adapter = LiveMatterAdapter(model="m", client=fake_client(reply))
+    with pytest.raises(ValidationError):
+        adapter.review(load_matter("toy", toy_copy), "round1", "matter")
+
+    captures = list((toy_copy / "captures" / "matters" / "toy").glob("*.json"))
+    assert len(captures) == 1
+    record = json.loads(captures[0].read_text())
+    assert (record["status"], record["error_type"]) == ("failed", "ValidationError")
+    assert record["raw_text"] == reply
+    assert record["raw_text_sha256"] == hashlib.sha256(reply.encode()).hexdigest()
+    assert (record["stop_reason"], record["output_tokens"]) == ("end_turn", 20)
+    # The file is the one named when the reply came back, not a second attempt.
+    assert record["captured_at"] in captures[0].name
+    _refused_as_a_failed_attempt(toy_copy, captures[0])
+
+
+def _refused_as_a_failed_attempt(root, capture):
     with pytest.raises(ValueError, match="failed attempt"):
         evaluate_matter(
-            "toy", "round1", root=toy_copy, conditions=["matter"],
-            reviews={"matter": captures[0]},
+            "toy", "round1", root=root, conditions=["matter"], reviews={"matter": capture},
         )
 
 

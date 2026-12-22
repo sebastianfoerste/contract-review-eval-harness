@@ -475,12 +475,18 @@ def main(argv: list[str] | None = None) -> None:
     if args.cmd == "status":
         print(json.dumps(status(ledger), indent=2))
         return
-    set_price(ledger, Price(
+    row = Price(
         model=args.model, provider=args.provider, region=args.region, currency="EUR",
         listCurrency=args.list_currency,
         inputMinorUnitsPerMillionTokens=args.input_minor_units_per_million,
         outputMinorUnitsPerMillionTokens=args.output_minor_units_per_million,
-        verifiedOn=args.verified_on, sourceUrl=args.source_url, conversionNote=args.conversion_note))
+        verifiedOn=args.verified_on, sourceUrl=args.source_url, conversionNote=args.conversion_note)
+    # Nobody has read a price page on a day that has not come. Refused here, before the row
+    # replaces one that was read, and not only when a reservation tries to use it.
+    today = datetime.now(timezone.utc).date()
+    if (date.fromisoformat(row.verifiedOn) - today).days > LOCAL_DAY_AHEAD:
+        raise ValueError(f"--verified-on {row.verifiedOn} is in the future (today is {today} UTC)")
+    set_price(ledger, row)
     save_ledger(ledger, args.ledger)
     print(f"Price row for {args.model} via {args.provider}/{args.region} recorded as verified on {args.verified_on}.")
 

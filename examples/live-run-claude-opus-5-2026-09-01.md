@@ -2,9 +2,10 @@
 
 **Generated from captured output. Do not edit by hand.**
 
-Regenerate with `make live-run-report`. Report digest: `741bfb54ada2f08463ceac5d5fc4a573f8d16ef9555451547d4800e38801a405`.
+Regenerate with `make live-run-report`. Report digest: `898aa7afedc0456a1cee9bda710138d7e0fa3407b37739f14c936ce091fc43c6`.
 
 - Model label: `claude-opus-5`
+- Harness version: `0.7.0rc1` (the scorer that computed these rows)
 - Comparison only: true
 
 ## Disclosures

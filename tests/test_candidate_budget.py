@@ -1395,6 +1395,24 @@ def test_cli_price_adds_a_row_read_from_the_provider_page(tmp_path, capsys):
     assert hold(ledger).amountMinorUnits == 480
 
 
+@pytest.mark.parametrize("days, accepted", [(0, True), (1, True), (2, False), (400, False)])
+def test_cli_price_refuses_a_date_that_has_not_come(tmp_path, capsys, days, accepted):
+    """One day ahead is the operator's own calendar day; nobody has read a later page."""
+    path = write_ledger(tmp_path, prices=[])
+    before = path.read_bytes()
+    today = datetime.now(timezone.utc).date()
+    command = ["--ledger", str(path),
+               *replaced(PRICE_COMMAND, "--verified-on", (today + timedelta(days=days)).isoformat())]
+    if accepted:
+        main(command)
+        capsys.readouterr()
+        assert len(load_ledger(path).prices) == 1
+    else:
+        with pytest.raises(ValueError, match="is in the future"):
+            main(command)
+        assert path.read_bytes() == before
+
+
 def test_cli_price_refreshes_the_row_instead_of_adding_a_second_one(tmp_path, capsys):
     path = write_ledger(tmp_path)
     main(["--ledger", str(path), *replaced(PRICE_COMMAND, "--output-minor-units-per-million", "1600")])

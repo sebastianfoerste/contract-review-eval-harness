@@ -9,12 +9,12 @@ not. Counting them by hand is miserable and error-prone, so this does it for you
     python3 offsets.py nda          reads quotes from stdin, one per line
 
 It prints start and end such that source[start:end] is exactly your quote. Copying out
-of a rendered view often changes the whitespace, so a quote that does not match exactly
-is retried with runs of whitespace treated as equivalent, and the offsets still come
-back pointing into the file as delivered.
+of a rendered view often changes the whitespace, so runs of whitespace are treated as
+equivalent, and the offsets still come back pointing into the file as delivered.
 
 It refuses to guess. A quote that appears twice is reported as ambiguous rather than
 resolved to the first hit, because the wrong span silently scores as a different duty.
+That holds when one of the two is broken over a line in the file and the other is not.
 """
 
 from __future__ import annotations
@@ -58,17 +58,8 @@ def find(source: str, quote: str) -> tuple[int, int]:
     if not quote:
         raise ValueError("empty quote")
 
-    hits = []
-    start = source.find(quote)
-    while start != -1:
-        hits.append((start, start + len(quote)))
-        start = source.find(quote, start + 1)
-    if len(hits) == 1:
-        return hits[0]
-    if len(hits) > 1:
-        raise ValueError(f"appears {len(hits)} times; quote more surrounding text")
-
-    # Whitespace-insensitive retry, reported back in raw offsets.
+    # Counted with runs of whitespace treated as equivalent, reported in raw offsets. An
+    # exact match is not taken first: the same words may stand elsewhere over a line break.
     flat_source, origin = normalized_index(source)
     flat_quote, _ = normalized_index(quote)
     hits = []

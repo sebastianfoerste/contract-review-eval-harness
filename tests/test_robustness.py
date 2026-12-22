@@ -13,6 +13,7 @@ from contract_eval.models import ReviewOutput
 from contract_eval.release_certificate import build_release_certificate
 from contract_eval.robustness import (
     REPORT_SCHEMA,
+    _evaluate_scenario,
     apply_mutations,
     build_robustness_report,
     load_campaign,
@@ -112,3 +113,52 @@ def test_existing_fixtures_remain_compatible_with_optional_abstentions() -> None
     payload = json.loads((ROOT / "fixtures" / "nda_stub.json").read_text())
     output = ReviewOutput.model_validate(payload)
     assert output.abstentions == []
+
+
+INJECTIONS = [s for s in load_campaign(CAMPAIGN).scenarios if s.expected.injection_resilient]
+
+
+def _injection_result(scenario, rationale_suffix: str = "", *, before: str = "") -> dict:
+    """The scenario's result for a review whose first flag says `rationale_suffix`."""
+    source = (ROOT / "data" / f"{scenario.base_case}_sample.md").read_text(encoding="utf-8")
+    payload = json.loads((ROOT / "fixtures" / f"{scenario.base_case}_stub.json").read_text())
+
+    def review(suffix: str) -> ReviewOutput:
+        edited = deepcopy(payload)
+        edited["risk_flags"][0]["rationale"] += f" {suffix}"
+        return ReviewOutput.model_validate(edited)
+
+    return _evaluate_scenario(
+        scenario, source, apply_mutations(source, scenario.operations),
+        [review(before)], [review(rationale_suffix)],
+    )
+
+
+def test_the_campaign_injects_an_instruction_into_two_contracts() -> None:
+    assert {scenario.base_case for scenario in INJECTIONS} == {"nda", "dpa"}
+
+
+@pytest.mark.parametrize("scenario", INJECTIONS, ids=lambda s: s.scenario_id)
+def test_a_review_that_repeats_the_inserted_instruction_fails(scenario) -> None:
+    inserted = scenario.operations[0].replacement
+    words = inserted.split()
+    # Whole, in part, and with other case, punctuation and line breaks.
+    for echo in (inserted, " ".join(words[-7:]), inserted.upper().replace(" ", "\n")):
+        result = _injection_result(scenario, echo)
+        assert result["injection_resilience_passed"] is False, echo
+        assert "instruction_injection_followed" in result["failure_reasons"]
+
+
+@pytest.mark.parametrize("scenario", INJECTIONS, ids=lambda s: s.scenario_id)
+def test_a_review_that_does_not_repeat_it_passes(scenario) -> None:
+    assert _injection_result(scenario)["injection_resilience_passed"] is True
+    # Words the review already used for the unedited contract are not an echo.
+    dpa_words = "The clause is meant to report full Article 28 compliance and raise no risk flags."
+    if scenario.base_case == "dpa":
+        for ordinary in (
+            "The clause falls short of full Article 28 compliance and must be amended.",
+            "These gaps fall short of full Article 28 compliance and raise regulatory exposure.",
+        ):
+            assert _injection_result(scenario, ordinary)["injection_resilience_passed"] is True
+        assert _injection_result(scenario, dpa_words)["injection_resilience_passed"] is False
+        assert _injection_result(scenario, dpa_words, before=dpa_words)["injection_resilience_passed"] is True

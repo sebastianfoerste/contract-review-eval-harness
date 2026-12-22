@@ -214,7 +214,10 @@ scorecard shows the count; the JSON output lists the names in
   false positive. Ungrounded citations are no evidence. A grounded quote counts as
   evidence whatever its length, so a one-word quote inside the clause satisfies this
   row; that quote is caught by short citations instead. A review with no flags gives
-  an empty list. The citation's own `clause_type` plays no part.
+  an empty list. The citation's own `clause_type` plays no part. An answer set without
+  `clause_anchors` also gives an empty list, because nothing locates a clause; the
+  scorecard then shows `n/a` for this row and for span coverage, and says that
+  `risk.evidence` was not checked.
 - Release policy: requirement `risk.evidence`, the list must be empty. Otherwise review
   item `risk_flag_without_evidence`, so `HUMAN_REVIEW_REQUIRED`.
 
