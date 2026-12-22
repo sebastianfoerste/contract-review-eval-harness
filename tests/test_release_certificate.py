@@ -1,9 +1,15 @@
+import importlib.util
+import json
 from copy import deepcopy
 from pathlib import Path
+
+import pytest
 
 from contract_eval.cases import ALL_CASES
 from contract_eval.cli import evaluate_case
 from contract_eval.release_certificate import (
+    V2_POLICY_ID,
+    _canonical_sha256,
     build_release_certificate,
     render_release_certificate,
     verify_release_certificate,
@@ -110,6 +116,63 @@ def test_release_certificate_verifier_detects_tampering_and_score_drift():
     assert verification["status"] == "INVALID"
     assert "certificate_integrity_mismatch" in verification["errors"]
     assert "nda:score_reproduction_mismatch" in verification["errors"]
+
+
+def _resealed(certificate):
+    """The certificate with its digest recomputed, so only the content can give it away."""
+    payload = {key: value for key, value in certificate.items() if key != "integrity_sha256"}
+    return {**payload, "integrity_sha256": _canonical_sha256(payload)}
+
+
+def _edit_diagnostic(certificate):
+    certificate["cases"][0]["diagnostics"]["clause_f1"] = 1.0
+
+
+def _drop_diagnostics(certificate):
+    del certificate["cases"][0]["diagnostics"]
+
+
+def _add_field(certificate):
+    certificate["approved_by"] = "someone"
+
+
+def _add_case_field(certificate):
+    certificate["cases"][0]["note"] = "checked"
+
+
+def _repeat_a_case(certificate):
+    certificate["cases"].insert(0, {**certificate["cases"][0], "decision": "PILOT_ELIGIBLE"})
+
+
+def _add_a_stray_entry(certificate):
+    certificate["cases"].append("nda: PILOT_ELIGIBLE")
+
+
+@pytest.mark.parametrize("edit, error", [
+    (_edit_diagnostic, "dpa:diagnostics_mismatch"),
+    (_drop_diagnostics, "dpa:diagnostics_mismatch"),
+    (_add_field, "certificate_reproduction_mismatch"),
+    (_add_case_field, "certificate_reproduction_mismatch"),
+    (_repeat_a_case, "certificate_reproduction_mismatch"),
+    (_add_a_stray_entry, "certificate_reproduction_mismatch"),
+])
+def test_an_edit_outside_the_decision_fields_is_caught_after_resealing(edit, error):
+    scores = _scores()
+    certificate = build_release_certificate(scores)
+    assert verify_release_certificate(_resealed(certificate), scores)["status"] == "VALID"
+    edited = deepcopy(certificate)
+    edit(edited)
+
+    verification = verify_release_certificate(_resealed(edited), scores)
+
+    assert verification["status"] == "INVALID"
+    assert verification["errors"] == [error]
+
+
+def test_a_changed_digest_alone_is_an_integrity_error_only():
+    scores = _scores()
+    certificate = {**build_release_certificate(scores), "integrity_sha256": "0" * 64}
+    assert verify_release_certificate(certificate, scores)["errors"] == ["certificate_integrity_mismatch"]
 
 
 def _clean_scores():
@@ -461,6 +524,7 @@ def test_frozen_v2_certificate_degrades_on_the_working_tree():
     verification = verify_release_certificate(certificate, scores)
     assert verification["status"] == "VALID"
     assert verification["verification_scope"] == "integrity_only"
+    assert verification["policy"] == V2_POLICY_ID
     assert verification["input_drift"] == [
         "dpa:expected_answer:changed",
         "nda:expected_answer:changed",
@@ -587,3 +651,60 @@ def test_current_certificate_verification_names_the_current_policy():
     assert verification["status"] == "VALID"
     assert verification["policy"] == POLICY_ID
     assert "note" not in verification
+
+
+@pytest.mark.parametrize("schema", ["v1", "v2"])
+def test_a_relabelled_certificate_is_not_verified_for_integrity_only(schema):
+    """An older schema can end in an integrity check, which must not cover a newer policy."""
+    scores = _scores()
+    certificate = deepcopy(build_release_certificate(scores))
+    certificate["schema"] = f"contract-review-eval.release-certificate.{schema}"
+    certificate["suite_decision"] = "PILOT_ELIGIBLE"
+    for result in certificate["cases"]:
+        result["decision"] = "PILOT_ELIGIBLE"
+        # A moved input is what sends a v2 certificate to the integrity check.
+        result["input_manifest"]["source_contract"]["sha256"] = "0" * 64
+
+    verification = verify_release_certificate(_resealed(certificate), scores)
+
+    assert verification["verification_scope"] == "integrity_only"
+    assert verification["status"] == "INVALID"
+    assert verification["errors"] == ["policy_mismatch"]
+
+
+def _check_script():
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location(
+        "check_release_certificate", root / "scripts" / "check_release_certificate.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_committed_certificate_has_to_be_reproduced_in_full(monkeypatch, capsys):
+    """VALID for integrity only is not enough for the file CI gates on."""
+    script = _check_script()
+    assert script.main() == 0
+    monkeypatch.setattr(script, "verify_release_certificate", lambda *a, **k: {
+        "status": "VALID", "verification_scope": "integrity_only", "errors": [],
+    })
+    assert script.main() == 1
+    assert "integrity_only, not reproduced in full" in capsys.readouterr().out
+
+
+def test_a_certificate_that_states_a_field_twice_is_refused(tmp_path, capsys):
+    """JSON keeps the last of two equal keys, so the first would go unnoticed."""
+    from contract_eval.cli import main
+
+    committed = Path("examples/release-certificate.json").read_text(encoding="utf-8")
+    path = tmp_path / "certificate.json"
+    path.write_text(committed, encoding="utf-8")
+    main(["verify-certificate", "--certificate", str(path)])
+    assert json.loads(capsys.readouterr().out)["status"] == "VALID"
+
+    path.write_text(committed.replace("{", '{"suite_decision": "PILOT_ELIGIBLE",', 1), encoding="utf-8")
+    with pytest.raises(SystemExit) as exit_info:
+        main(["verify-certificate", "--certificate", str(path)])
+    assert exit_info.value.code == 1
+    assert "a key is repeated" in capsys.readouterr().err

@@ -7,6 +7,7 @@ from captures removes the class of error rather than the instance.
 
 import json
 import sys
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +17,12 @@ from contract_eval.capture import canonical_sha256, read_capture  # noqa: E402
 from contract_eval.replay import replay  # noqa: E402
 
 SPEC = ROOT / "robustness" / "replay-spec.v1.json"
+
+
+def harness_version(root: Path = ROOT) -> str:
+    """The version of the scorer that computed the rows, read from the checkout."""
+    with (root / "pyproject.toml").open("rb") as handle:
+        return tomllib.load(handle)["project"]["version"]
 
 
 def build(out_root: Path) -> dict:
@@ -49,6 +56,7 @@ def build(out_root: Path) -> dict:
         "spec_id": spec["spec_id"],
         "report_date": spec["report_date"],
         "model_label": spec["model_label"],
+        "harness_version": harness_version(),
         "comparison_only": spec["comparison_only"],
         "disclosures": spec["disclosures"],
         "rows": rows,
@@ -74,6 +82,7 @@ def render(payload: dict) -> str:
         f"Regenerate with `make live-run-report`. Report digest: `{payload['report_sha256']}`.",
         "",
         f"- Model label: `{payload['model_label']}`",
+        f"- Harness version: `{payload['harness_version']}` (the scorer that computed these rows)",
         f"- Comparison only: {str(payload['comparison_only']).lower()}",
         "",
         "## Disclosures",

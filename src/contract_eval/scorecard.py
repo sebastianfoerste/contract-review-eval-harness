@@ -14,6 +14,30 @@ must be rejected outright.
 """
 
 
+def clauses_not_anchored(s: dict[str, Any]) -> bool:
+    """Whether the answer set anchors no clause, read from the scores.
+
+    An answer set gives an anchor for every clause or for none. With anchors, a coverage
+    of zero names the uncovered clauses; without any, zero comes with an empty list.
+    """
+    return s["span_coverage"] == 0 and not s["span_uncovered_clauses"]
+
+
+def evidence_rows(s: dict[str, Any]) -> str:
+    """The two rows that need `clause_anchors` to say where a clause stands.
+
+    Without anchors the scorer lists no flag and covers no clause. Shown as numbers, the
+    first would read as a pass and the second as a failure, and neither was measured.
+    """
+    if clauses_not_anchored(s):
+        note = "not checked: the answer set has no `clause_anchors`"
+        return f"| Risk flags without evidence | n/a | {note} |\n| Span coverage | n/a | {note} |\n"
+    return (
+        f"| Risk flags without evidence | {len(s['risk_flags_without_evidence'])} | flagged clauses with no grounded citation inside them |\n"
+        f"| Span coverage | {s['span_coverage']:.2f} | gold clauses with a grounded citation inside them |\n"
+    )
+
+
 def _risk_rows(s: dict[str, Any]) -> str:
     return (
         f"| Risk precision | {s['risk_precision']:.2f} | flagged clauses that the gold set treats as risks |\n"
@@ -23,8 +47,7 @@ def _risk_rows(s: dict[str, Any]) -> str:
         f"| Risk false positives | {len(s['risk_false_positives'])} | clauses flagged that the gold set does not treat as risks |\n"
         f"| Risk missed | {len(s['risk_missed'])} | gold risks the review did not flag |\n"
         f"| Duplicate / conflicting flags | {len(s['risk_duplicate_flags'])} / {len(s['risk_conflicting_flags'])} | predictions collapsing onto one clause |\n"
-        f"| Risk flags without evidence | {len(s['risk_flags_without_evidence'])} | flagged clauses with no grounded citation inside them |\n"
-        f"| Span coverage | {s['span_coverage']:.2f} | gold clauses with a grounded citation inside them |\n"
+        f"{evidence_rows(s)}"
     )
 
 
@@ -116,7 +139,16 @@ _DECISION_NOTES = {
         "Every requirement is met. That supports a supervised pilot at most; it never "
         "authorizes reliance on the review."
     ),
+    "PILOT_ELIGIBLE_UNANCHORED": (
+        "Every requirement that could be checked is met. That supports a supervised pilot "
+        "at most; it never authorizes reliance on the review."
+    ),
 }
+
+_NOT_CHECKED = (
+    "\n- Not checked: `risk.evidence`. The answer set has no `clause_anchors`, so nothing "
+    "shows whether the review quoted from the clauses it flagged."
+)
 
 
 def _decision_note(result: dict[str, Any]) -> str:
@@ -135,6 +167,8 @@ def _decision_note(result: dict[str, Any]) -> str:
         and result["scores"].get("citation_short_count", 0) > 0
     ):
         return _DECISION_NOTES["REJECT_SHORT"]
+    if result["decision"] == "PILOT_ELIGIBLE" and clauses_not_anchored(result["scores"]):
+        return _DECISION_NOTES["PILOT_ELIGIBLE_UNANCHORED"]
     return _DECISION_NOTES[result["decision"]]
 
 
@@ -178,7 +212,7 @@ def render_score(result: dict[str, Any]) -> str:
 Policy `{result['policy']}`. {_decision_note(result)}
 
 - Blockers: {_codes(result['blockers'])}
-- Review items: {_codes(result['review_items'])}
+- Review items: {_codes(result['review_items'])}{_NOT_CHECKED if clauses_not_anchored(s) else ""}
 
 ## Scores
 

@@ -1,4 +1,9 @@
-"""Fail when the candidate campaign no longer matches its sources or gold sets."""
+"""Fail when campaign v2 no longer matches its sources or gold sets.
+
+The gold sets are the frozen ones once a freeze exists, and the drafts until then, as in
+`generate_campaign_v2.py`. A campaign built from the drafts therefore fails here from the
+moment the gold is frozen, until it is regenerated.
+"""
 
 import json
 import sys
@@ -15,17 +20,21 @@ from contract_eval.campaign_v2 import (  # noqa: E402
 )
 from contract_eval.cases import ALL_CASES  # noqa: E402
 from contract_eval.gold_v2 import ExpectedAnswerV2  # noqa: E402
+from contract_eval.reference_evidence import current_gold_texts  # noqa: E402
 
 CAMPAIGN = ROOT / "robustness" / "campaign.v2.candidate.json"
-DRAFTS = ROOT / "annotations" / "drafts"
 
 
 def main() -> int:
     campaign = CampaignV2.model_validate(json.loads(CAMPAIGN.read_text(encoding="utf-8")))
-    sources, gold_texts, golds = {}, {}, {}
+    status, gold_texts = current_gold_texts(ROOT)
+    if campaign.status != status:
+        print(f"the campaign is {campaign.status} and the gold is {status}")
+        print("run `make campaign-v2` to regenerate")
+        return 1
+    sources, golds = {}, {}
     for case in ALL_CASES:
         sources[case] = (ROOT / "data" / f"{case}_sample.md").read_text(encoding="utf-8")
-        gold_texts[case] = (DRAFTS / f"{case}.candidate.v2.json").read_text(encoding="utf-8")
         golds[case] = ExpectedAnswerV2.model_validate(json.loads(gold_texts[case]))
 
     verify_against_sources(campaign, sources, golds)

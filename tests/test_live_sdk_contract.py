@@ -9,11 +9,14 @@ against the declared floor in pyproject.toml is what makes that floor honest:
 
 Nothing here touches the network. The client is replaced with a recorder, so the
 test sees the keyword arguments the adapter really passes rather than a copy of them,
-and binds those to the real `Messages.parse` signature.
+and binds those to the real `Messages.create` signature. One test sends the request
+through the real client into a transport that answers locally, and compares its body
+with the one `Messages.parse` builds from the same model.
 """
 
 from __future__ import annotations
 
+import importlib
 import inspect
 import json
 import re
@@ -26,17 +29,17 @@ import pytest
 anthropic = pytest.importorskip("anthropic")
 
 from contract_eval.adapters import live  # noqa: E402
-from contract_eval.adapters.live import LiveAdapter, parse_kwargs  # noqa: E402
+from contract_eval.adapters.live import LiveAdapter, request_kwargs  # noqa: E402
+from contract_eval.capture_runner import CaptureFailure, capture_attempt  # noqa: E402
+from contract_eval.matter import MatterReview  # noqa: E402
 from contract_eval.models import ReviewOutput  # noqa: E402
 from contract_eval.review_v2 import ReviewOutputV2  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-# None on an SDK below the floor, so the floor test reports that rather than the
-# module failing to import.
-PARSE = getattr(anthropic.resources.messages.Messages, "parse", None)
+CREATE = anthropic.resources.messages.Messages.create
 # Captured before any test replaces `anthropic.Anthropic` with the recorder below.
 REAL_CLIENT = anthropic.Anthropic
-KEYWORDS = ("model", "max_tokens", "thinking", "output_config", "output_format", "messages")
+KEYWORDS = ("model", "max_tokens", "thinking", "output_config", "messages")
 
 
 def _version(text: str) -> tuple[int, ...]:
@@ -51,35 +54,68 @@ def _declared_floor() -> str:
     return match.group(1)
 
 
-def _parse():
-    assert PARSE is not None, (
-        f"anthropic {anthropic.__version__} has no non-beta Messages.parse; the live "
-        f"extra needs {_declared_floor()} or later"
-    )
-    return PARSE
-
-
 def test_the_installed_sdk_satisfies_the_declared_floor() -> None:
     assert _version(anthropic.__version__) >= _version(_declared_floor())
-    _parse()
+    # The schema helper and the keyword that carries its result, both non-beta.
+    assert callable(getattr(anthropic, "transform_schema", None))
+    assert "output_config" in inspect.signature(CREATE).parameters
 
 
-def test_parse_takes_no_catch_all_keywords() -> None:
-    """A `**kwargs` on `parse` would make the binding test below vacuous."""
-    kinds = {p.kind for p in inspect.signature(_parse()).parameters.values()}
+def test_create_takes_no_catch_all_keywords() -> None:
+    """A `**kwargs` on `create` would make the binding test below vacuous."""
+    kinds = {p.kind for p in inspect.signature(CREATE).parameters.values()}
     assert inspect.Parameter.VAR_KEYWORD not in kinds
 
 
-@pytest.mark.parametrize("output_format", [ReviewOutput, ReviewOutputV2])
-def test_every_keyword_the_adapter_passes_binds_to_parse(output_format: type) -> None:
-    kwargs = parse_kwargs("claude-test", "CONTRACT: ...", output_format)
+@pytest.mark.parametrize("output_model", [ReviewOutput, ReviewOutputV2, MatterReview])
+def test_every_keyword_the_adapter_passes_binds_to_create(output_model: type) -> None:
+    kwargs = request_kwargs("claude-test", "CONTRACT: ...", output_model)
     assert set(kwargs) == set(KEYWORDS)
 
-    parameters = inspect.signature(_parse()).parameters
+    parameters = inspect.signature(CREATE).parameters
     missing = sorted(key for key in kwargs if key not in parameters)
     assert not missing, f"the installed anthropic {anthropic.__version__} has no {missing}"
     # `bind` also fails if the SDK has grown a required keyword the adapter omits.
-    inspect.signature(_parse()).bind(object(), **kwargs)
+    inspect.signature(CREATE).bind(object(), **kwargs)
+
+
+def _local_client(text: str, sent: list[dict], stop_reason: str = "end_turn"):
+    """The real client over a transport that answers locally with `text`."""
+    # The SDK's own HTTP library: httpx before 1.0, httpx2 from there on.
+    http = importlib.import_module("httpx2" if _version(anthropic.__version__) >= (1,) else "httpx")
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        return http.Response(200, json={
+            "id": "msg_test", "type": "message", "role": "assistant",
+            "model": "claude-test-returned", "stop_reason": stop_reason, "stop_sequence": None,
+            "content": [{"type": "text", "text": text}],
+            "usage": {"input_tokens": 11, "output_tokens": 7},
+        })
+
+    return REAL_CLIENT(
+        api_key="test-key", max_retries=0, timeout=live._TIMEOUT_SECONDS,
+        http_client=http.Client(transport=http.MockTransport(respond)),
+    )
+
+
+@pytest.mark.parametrize("output_model, text", [
+    (ReviewOutput, '{"clauses": [], "risk_flags": [], "citations": []}'),
+    (ReviewOutputV2, '{"clauses": [], "risk_flags": [], "citations": []}'),
+    (MatterReview, "{}"),
+])
+def test_the_request_is_the_one_parse_would_send(output_model: type, text: str) -> None:
+    """Moving off `parse` changes when the reply is validated, not what is asked."""
+    sent: list[dict] = []
+    client = _local_client(text, sent)
+    kwargs = request_kwargs("claude-test", "CONTRACT: ...", output_model)
+    client.messages.create(**kwargs)
+    client.messages.parse(
+        **{**kwargs, "output_config": {"effort": live._EFFORT}}, output_format=output_model
+    )
+    by_create, by_parse = sent
+    assert by_create == by_parse
+    assert by_create["output_config"]["format"]["type"] == "json_schema"
 
 
 def _fake_message(text: str) -> SimpleNamespace:
@@ -93,7 +129,7 @@ def _fake_message(text: str) -> SimpleNamespace:
 
 
 class _RecordingClient:
-    """Stands in for `anthropic.Anthropic`: records the call, returns a parsed reply.
+    """Stands in for `anthropic.Anthropic`: records the call, returns a reply.
 
     The constructor keyword arguments are passed to the real client, so a release
     that drops `max_retries` or `timeout` fails here rather than on the first live run.
@@ -105,9 +141,9 @@ class _RecordingClient:
     def __init__(self, **kwargs: object) -> None:
         self.constructed.append(kwargs)
         REAL_CLIENT(api_key="test-key", **kwargs)
-        self.messages = SimpleNamespace(parse=self._parse)
+        self.messages = SimpleNamespace(create=self._create)
 
-    def _parse(self, **kwargs: object) -> SimpleNamespace:
+    def _create(self, **kwargs: object) -> SimpleNamespace:
         self.calls.append(kwargs)
         payload = {
             "clauses": [{"clause_type": "term", "text": "perpetual"}],
@@ -133,8 +169,8 @@ def test_capture_sends_exactly_the_helper_kwargs(recording_client: type[_Recordi
 
     assert recording_client.constructed == [{"max_retries": 0, "timeout": live._TIMEOUT_SECONDS}]
     (call,) = recording_client.calls
-    assert call == parse_kwargs("claude-test", live._PROMPT.format(source="CONTRACT TEXT"), ReviewOutput)
-    inspect.signature(_parse()).bind(object(), **call)
+    assert call == request_kwargs("claude-test", live._PROMPT.format(source="CONTRACT TEXT"), ReviewOutput)
+    inspect.signature(CREATE).bind(object(), **call)
 
     assert request.model == "claude-test"
     assert response.returned_model == "claude-test-returned"
@@ -148,8 +184,40 @@ def test_review_v2_asks_for_the_v2_schema(recording_client: type[_RecordingClien
         # The recorder's v1 reply does not validate as v2; the call itself is what is checked.
         adapter.review_v2("CONTRACT TEXT", "nda")
     (call,) = recording_client.calls
-    assert call["output_format"] is ReviewOutputV2
+    assert call["output_config"]["format"]["schema"] == anthropic.transform_schema(ReviewOutputV2)
     assert call["messages"] == [{"role": "user", "content": live._PROMPT_V2.format(source="CONTRACT TEXT")}]
+
+
+EMPTY_REVIEW = '{"clauses": [], "risk_flags": [], "citations": []}'
+
+
+@pytest.mark.parametrize("text, stop_reason, state", [
+    ('{"clauses": [{"clause_type": "te', "max_tokens", "truncated"),
+    ("I cannot review this contract.", "end_turn", "parse_error"),
+    ('{"clauses": "none"}', "end_turn", "parse_error"),
+    (f"I cannot review this. An empty review would be {EMPTY_REVIEW}.", "end_turn", "parse_error"),
+    (f"{EMPTY_REVIEW} I have to stop here.", "refusal", "parse_error"),
+])
+def test_a_reply_that_is_no_review_is_kept_in_the_capture(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, text: str, stop_reason: str, state: str
+) -> None:
+    """Through the real client: `parse` raised on these before any text was recorded."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    sent: list[dict] = []
+    client = _local_client(text, sent, stop_reason)
+    monkeypatch.setattr(anthropic, "Anthropic", lambda **kwargs: client)
+    with pytest.raises(CaptureFailure) as failure:
+        capture_attempt(
+            LiveAdapter(model="claude-test"), case="nda", run_id="run-test",
+            out_dir=tmp_path, origin="live", adapter_id="anthropic", root=ROOT,
+        )
+    assert len(sent) == 1
+    record = json.loads(failure.value.path.read_text(encoding="utf-8"))
+    assert record["state"] == state
+    assert record["response"]["raw_text"] == text
+    assert record["response"]["stop_reason"] == stop_reason
+    assert record["response"]["output_tokens"] == 7
+    assert record["request"]["prompt"].startswith("You are a contract review assistant.")
 
 
 def test_missing_sdk_message_names_both_install_forms() -> None:

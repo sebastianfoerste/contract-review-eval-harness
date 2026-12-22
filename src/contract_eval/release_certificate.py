@@ -321,6 +321,25 @@ def _build_certificate(
     return {**payload, "integrity_sha256": _canonical_sha256(payload)}
 
 
+def _no_repeated_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("a key is repeated")
+    return result
+
+
+def load_certificate(path: Path) -> dict[str, Any]:
+    """Read a certificate, refusing one that states the same field twice.
+
+    JSON parsers keep the last of two equal keys, so the verifier would see a genuine
+    certificate where a reader of the file sees another decision.
+    """
+    try:
+        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_repeated_keys)
+    except ValueError as exc:
+        raise ValueError(f"{path} is not a readable certificate: {exc}") from exc
+
+
 def verify_release_certificate(
     certificate: dict[str, Any],
     case_scores: dict[str, dict[str, Any]],
@@ -360,7 +379,14 @@ def verify_release_certificate(
     if submitted_integrity != _canonical_sha256(submitted_payload):
         errors.append("certificate_integrity_mismatch")
 
+    published = certificate.get("policy")
+    published_policy = published.get("policy_id") if isinstance(published, dict) else None
+
     if schema == V1_SCHEMA:
+        # Integrity is all that can be checked here, so a later certificate must not pass
+        # by being relabelled as v1.
+        if published_policy not in (None, LEGACY_POLICY_ID):
+            errors.append("policy_mismatch")
         payload = {
             "schema": VERIFICATION_SCHEMA,
             "status": "VALID" if not errors else "INVALID",
@@ -383,11 +409,14 @@ def verify_release_certificate(
         # says so rather than reporting a mismatch the reader cannot act on.
         drift = _input_drift(certificate, root=root)
         if drift:
+            if published_policy not in (None, V2_POLICY_ID):
+                errors.append("policy_mismatch")
             payload = {
                 "schema": VERIFICATION_SCHEMA,
                 "status": "VALID" if not errors else "INVALID",
                 "verification_scope": "integrity_only",
                 "errors": errors,
+                "policy": V2_POLICY_ID,
                 "certificate_schema": schema,
                 "input_drift": drift,
                 "note": (
@@ -407,8 +436,6 @@ def verify_release_certificate(
     # under policy v2 from v0.5.2 to v0.7.0-rc1, so such a certificate is reproduced
     # under the frozen v2 registry rather than re-decided under v2.1. Any other policy
     # id is rebuilt under the current policy and fails closed on `policy_mismatch`.
-    published = certificate.get("policy")
-    published_policy = published.get("policy_id") if isinstance(published, dict) else None
     if published_policy == V2_POLICY_ID:
         expected = _build_certificate(
             case_scores, root=root, requirements=V2_REQUIREMENTS, policy_id=V2_POLICY_ID
@@ -459,6 +486,9 @@ def _compare(
             errors.append(f"{case}:input_manifest_integrity_mismatch")
         if submitted_result.get("scores") != expected_result["scores"]:
             errors.append(f"{case}:score_reproduction_mismatch")
+        # Diagnostics never decide a case, but the certificate publishes them as results.
+        if submitted_result.get("diagnostics") != expected_result.get("diagnostics"):
+            errors.append(f"{case}:diagnostics_mismatch")
         if submitted_result.get("decision") != expected_result["decision"]:
             errors.append(f"{case}:decision_mismatch")
         if submitted_result.get("blockers") != expected_result["blockers"]:
@@ -475,6 +505,18 @@ def _compare(
     ):
         if certificate.get(field) != expected[field]:
             errors.append(f"{field}_mismatch")
+
+    # The checks above name what moved. This one covers the rest of the document, such as
+    # an added field or a repeated case, so that a certificate resealed after an edit
+    # nothing above looks at is not reported as reproduced.
+    submitted_payload = {
+        key: value for key, value in certificate.items() if key != "integrity_sha256"
+    }
+    if (
+        not set(errors) - {"certificate_integrity_mismatch"}
+        and _canonical_sha256(submitted_payload) != expected["integrity_sha256"]
+    ):
+        errors.append("certificate_reproduction_mismatch")
 
     errors = sorted(set(errors))
     payload: dict[str, Any] = {

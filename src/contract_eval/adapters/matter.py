@@ -60,17 +60,17 @@ def load_review_file(path: Path) -> tuple[MatterReview, dict[str, Any]]:
     """
     data = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(data, dict) and data.get("schema") == CAPTURE_SCHEMA:
-        if data.get("status") == "failed" or "raw_text" not in data:
-            raise ValueError(
-                f"{path} records a failed attempt ({data.get('error_type')}); there "
-                "is no output to score"
-            )
         if data.get("stop_reason") == "max_tokens":
             # The live run raised on this reply instead of scoring it, so scoring
             # the capture now would count an attempt that run reported as truncated.
             raise ValueError(
                 f"{path} records a reply cut off at the token limit; a truncated "
                 "review is never scored"
+            )
+        if data.get("status") == "failed" or "raw_text" not in data:
+            raise ValueError(
+                f"{path} records a failed attempt ({data.get('error_type')}); there "
+                "is no valid review to score"
             )
         meta = {k: v for k, v in data.items() if k != "raw_text"}
         return MatterReview.model_validate_json(data["raw_text"]), meta
@@ -141,46 +141,50 @@ class LiveMatterAdapter:
     ) -> MatterReview:
         prompt = render_prompt(loaded, round_id, condition_id)
         client = self._resolve_client()
+        kwargs = self._settings.request_kwargs(self.model, prompt, MatterReview)
         try:
-            message = client.messages.parse(
-                model=self.model,
-                max_tokens=self._settings._MAX_TOKENS,
-                thinking={"type": "adaptive"},
-                output_config={"effort": self.effort},
-                output_format=MatterReview,
-                messages=[{"role": "user", "content": prompt}],
-            )
+            message = client.messages.create(**kwargs)
         except Exception as exc:
-            # The SDK validates the response against the schema inside this call, so
-            # a provider error, a truncated reply or an output that breaks the schema
-            # can all surface here, before any text is returned. The attempt is still
+            # A provider or transport error: nothing came back. The attempt is still
             # recorded. An attempt that leaves no trace cannot be counted, and a set
             # of results with uncounted failures overstates the system.
             self._capture(loaded, round_id, condition_id, prompt, error=exc)
             raise
 
         raw_text = "".join(b.text for b in message.content if b.type == "text")
-        self._capture(loaded, round_id, condition_id, prompt, raw_text=raw_text, message=message)
+        # Written before the text is read, so what the model said is kept whatever
+        # reading it does.
+        path = self._capture(
+            loaded, round_id, condition_id, prompt, raw_text=raw_text, message=message
+        )
         if getattr(message, "stop_reason", None) == "max_tokens":
-            raise RuntimeError(
+            truncated = RuntimeError(
                 f"model response hit the {self._settings._MAX_TOKENS} token limit and "
                 "is truncated; raise CONTRACT_EVAL_MAX_TOKENS rather than scoring a "
                 "partial review"
             )
-        return MatterReview.model_validate_json(raw_text)
+            if path is not None:
+                _mark_failed(path, truncated)
+            raise truncated
+        try:
+            return MatterReview.model_validate_json(raw_text)
+        except ValueError as exc:
+            if path is not None:
+                _mark_failed(path, exc)
+            raise
 
     def _capture(
         self, loaded: LoadedMatter, round_id: str, condition_id: str, prompt: str,
         *, raw_text: str | None = None, message: Any = None,
         error: Exception | None = None,
-    ) -> None:
-        """Write what came back, or that nothing did.
+    ) -> Path | None:
+        """Write what came back, or that nothing did, and return the file written.
 
         A returned capture can be scored later through `matter-evaluate --review`,
         which is how a run made before the answers were written is scored afterwards.
         """
         if self._capture_dir is None:
-            return
+            return None
         from contract_eval.capture import text_sha256
 
         usage = getattr(message, "usage", None)
@@ -215,6 +219,16 @@ class LiveMatterAdapter:
         path.write_text(
             json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
+        return path
+
+
+def _mark_failed(path: Path, error: Exception) -> None:
+    """Record that a captured reply is cut off or no valid review. Its text stays in the file."""
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record.update(status="failed", error_type=type(error).__name__, error=str(error))
+    path.write_text(
+        json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
 
 
 # The `--adapter` names of the two matter adapters. The OpenAI-compatible and command

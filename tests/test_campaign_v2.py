@@ -19,9 +19,9 @@ from contract_eval.campaign_v2 import (
 )
 from contract_eval.cases import ALL_CASES
 from contract_eval.gold_v2 import ExpectedAnswerV2
+from contract_eval.reference_evidence import current_gold_texts
 
 ROOT = Path(__file__).resolve().parents[1]
-DRAFTS = ROOT / "annotations" / "drafts"
 
 
 def _load_check_script():
@@ -35,19 +35,16 @@ check_campaign = _load_check_script()
 
 
 def _gold_texts():
-    return {
-        case: (DRAFTS / f"{case}.candidate.v2.json").read_text(encoding="utf-8")
-        for case in ALL_CASES
-    }
+    """What the generator reads: the drafts, and the frozen gold once there is a freeze."""
+    return current_gold_texts(ROOT)[1]
 
 
 def _load():
+    gold_texts = _gold_texts()
     sources, golds = {}, {}
     for case in ALL_CASES:
         sources[case] = Path(f"data/{case}_sample.md").read_text()
-        golds[case] = ExpectedAnswerV2.model_validate(
-            json.loads(Path(f"annotations/drafts/{case}.candidate.v2.json").read_text())
-        )
+        golds[case] = ExpectedAnswerV2.model_validate(json.loads(gold_texts[case]))
     return sources, golds
 
 
@@ -219,4 +216,6 @@ def test_an_answer_changing_scenario_needs_a_target():
 
 
 def test_the_campaign_is_marked_candidate_until_gold_is_adjudicated():
-    assert _campaign().status == "candidate"
+    assert _campaign().status == current_gold_texts(ROOT)[0]
+    if not (ROOT / "annotations" / "reference-evidence" / "frozen").exists():
+        assert _campaign().status == "candidate"

@@ -31,7 +31,7 @@ def test_the_live_adapter_requests_the_evidence_schema(monkeypatch):
     """A v2 scorer fed by a v1 request would score reviews that cannot bind.
 
     The SDK is an optional extra, so a fake `anthropic` module stands in for it and
-    records what `review_v2` asks `messages.parse` for.
+    records what `review_v2` asks `messages.create` for.
     """
     import sys
     from types import SimpleNamespace
@@ -42,17 +42,19 @@ def test_the_live_adapter_requests_the_evidence_schema(monkeypatch):
 
     class FakeClient:
         def __init__(self, **kwargs):
-            self.messages = SimpleNamespace(parse=lambda **kw: calls.append(kw) or None)
+            self.messages = SimpleNamespace(create=lambda **kw: calls.append(kw) or None)
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-    monkeypatch.setitem(sys.modules, "anthropic", SimpleNamespace(Anthropic=FakeClient))
+    monkeypatch.setitem(sys.modules, "anthropic", SimpleNamespace(
+        Anthropic=FakeClient, transform_schema=lambda model: model.model_json_schema(),
+    ))
     with pytest.raises(AttributeError):
         # The fake returns no message; the request is what is checked.
         live.LiveAdapter(model="m").review_v2("CONTRACT", "nda")
 
     (call,) = calls
-    assert call["output_format"] is ReviewOutputV2
-    assert call == live.parse_kwargs("m", live._PROMPT_V2.format(source="CONTRACT"), ReviewOutputV2)
+    assert call["output_config"]["format"]["schema"] == ReviewOutputV2.model_json_schema()
+    assert call == live.request_kwargs("m", live._PROMPT_V2.format(source="CONTRACT"), ReviewOutputV2)
 
 
 def test_the_pipeline_runs_end_to_end_for_every_case():
