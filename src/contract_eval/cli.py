@@ -25,9 +25,10 @@ from contract_eval.api import (  # noqa: F401
 from contract_eval.cases import ALL_CASES
 from contract_eval.models import ExpectedAnswer, ReviewOutput  # noqa: F401
 from contract_eval.provenance import run_provenance, scorer_version, write_provenance
-from contract_eval.scorecard import render
+from contract_eval.scorecard import evidence_rows, render
 from contract_eval.release_certificate import (
     build_release_certificate,
+    load_certificate,
     render_release_certificate,
     verify_release_certificate,
 )
@@ -73,8 +74,7 @@ def render_multi(scores: dict) -> str:
             f"| Risk false positives | {len(s['risk_false_positives'])} | clauses flagged that the gold set does not treat as risks |\n"
             f"| Risk missed | {len(s['risk_missed'])} | gold risks the review did not flag |\n"
             f"| Duplicate / conflicting flags | {len(s['risk_duplicate_flags'])} / {len(s['risk_conflicting_flags'])} | predictions collapsing onto one clause |\n"
-            f"| Risk flags without evidence | {len(s['risk_flags_without_evidence'])} | flagged clauses with no grounded citation inside them |\n"
-            f"| Span coverage | {s['span_coverage']:.2f} | gold clauses with a grounded citation inside them |\n"
+            f"{evidence_rows(s)}"
             f"| Risk-flag accuracy (legacy) | {s['risk_flag_accuracy']:.2f} | blind to false positives; excluded from release decisions |\n"
             f"| Citation grounding | {s['citation_grounding']:.2f} | {s['citation_grounded']}/{s['citation_total']} quotes matched as an exact span of the normalised source |\n"
             f"| Hallucination count | {s['hallucination_count']} | cited quotes not grounded in the source |\n"
@@ -263,7 +263,7 @@ def certify(case: str, out_dir: Path) -> tuple[Path, Path]:
 
 
 def verify_certificate(certificate_path: Path) -> dict:
-    certificate = json.loads(certificate_path.read_text(encoding="utf-8"))
+    certificate = load_certificate(certificate_path)
     scores = {
         case: evaluate_case(case, live=False)
         for case in ALL_CASES
@@ -614,7 +614,11 @@ def main(argv: list[str] | None = None) -> None:
         markdown_path, json_path = certify(case=args.case, out_dir=args.out)
         print(f"wrote {markdown_path} and {json_path}")
     elif args.cmd == "verify-certificate":
-        verification = verify_certificate(args.certificate)
+        try:
+            verification = verify_certificate(args.certificate)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(1)
         print(json.dumps(verification, indent=2))
         if verification["status"] != "VALID":
             sys.exit(1)

@@ -1,6 +1,8 @@
 """Synthetic evidence only: these fixtures never become benchmark annotations."""
+import importlib.util
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -10,6 +12,8 @@ from contract_eval.reference_evidence import (
     EVIDENCE, adjudication_templates, digest, encoded, freeze_references,
     import_returns, load_verified_gold, reference_status, verify_import,
 )
+
+PACK = Path(__file__).resolve().parents[1] / "annotations" / "pack"
 
 
 @pytest.fixture
@@ -89,6 +93,29 @@ def test_return_identity_and_review_context_are_validated(workspace, field, valu
         import_returns(workspace, workspace / "incoming")
 
 
+def test_a_return_filled_in_from_the_sent_template_is_accepted(workspace):
+    """What Annotator B sends back is a template from the pack, not an edited draft."""
+    for case in ALL_CASES:
+        name = f"{case}.{SECOND.slot}.v2.json"
+        filled = json.loads((PACK / "templates" / name).read_text(encoding="utf-8"))
+        assert filled["obligations"] == []
+        filled["obligations"] = json.loads((workspace / "incoming" / name).read_text())["obligations"]
+        (workspace / "incoming" / name).write_bytes(encoded(filled))
+    receipt = import_returns(workspace, workspace / "incoming")
+    assert [row["case"] for row in receipt["cases"]] == list(ALL_CASES)
+    assert reference_status(workspace)["stage"] == "awaiting_adjudication"
+
+
+@pytest.mark.parametrize("field", ["governing_law", "jurisdiction", "objective", "risk_appetite"])
+def test_a_return_made_for_another_task_is_refused(workspace, field):
+    path = workspace / "incoming/nda.annotator-b.v2.json"
+    raw = json.loads(path.read_text())
+    raw["review_context"][field] = "balanced" if field == "risk_appetite" else "Something else"
+    path.write_bytes(encoded(raw))
+    with pytest.raises(ValueError, match=f"review context differs in {field}"):
+        import_returns(workspace, workspace / "incoming")
+
+
 def test_edited_source_or_return_invalidates_the_import(workspace):
     import_returns(workspace, workspace / "incoming")
     path = workspace / EVIDENCE / "imported/returns/nda.json"
@@ -162,3 +189,55 @@ def test_setting_status_flags_alone_is_not_evidence(workspace):
         raw["review_context"].update(annotation_status="frozen", adjudication_status="complete")
         path.write_bytes(encoded(raw))
     assert not reference_status(workspace)["finalReleaseEligible"]
+
+
+def _campaign_script(name, root, monkeypatch):
+    spec = importlib.util.spec_from_file_location(name, PACK.parents[1] / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "ROOT", root)
+    target = "OUT" if name == "generate_campaign_v2" else "CAMPAIGN"
+    monkeypatch.setattr(module, target, root / "robustness" / "campaign.v2.candidate.json")
+    return module
+
+
+def test_the_campaign_is_rebuilt_from_the_frozen_gold(workspace, monkeypatch, capsys):
+    """The adjudication renames an obligation; the campaign has to target the new id."""
+    (workspace / "robustness").mkdir()
+    generate = _campaign_script("generate_campaign_v2", workspace, monkeypatch)
+    check = _campaign_script("check_campaign_v2", workspace, monkeypatch)
+    campaign = workspace / "robustness" / "campaign.v2.candidate.json"
+
+    assert generate.main() == 0 and check.main() == 0
+    from_drafts = json.loads(campaign.read_text())
+    assert from_drafts["status"] == "candidate"
+
+    prepare_decisions(workspace)
+    proposed = workspace / "proposed/nda.v2.json"
+    gold = json.loads(proposed.read_text())
+    old = gold["obligations"][0]["obligation_id"]
+    new = gold["obligations"][0]["obligation_id"] = f"{old}_as_adjudicated"
+    proposed.write_bytes(encoded(gold))
+    decision = workspace / "decisions/nda.adjudication.json"
+    raw = json.loads(decision.read_text())
+    raw["approved_gold_sha256"] = digest(proposed.read_bytes())
+    decision.write_bytes(encoded(raw))
+    freeze(workspace)
+
+    capsys.readouterr()
+    assert check.main() == 1, "a campaign built from the drafts is stale once the gold is frozen"
+    assert "the campaign is candidate and the gold is frozen" in capsys.readouterr().out
+
+    assert generate.main() == 0 and check.main() == 0
+    from_freeze = json.loads(campaign.read_text())
+    assert from_freeze["status"] == "frozen"
+    targets = {i for s in from_freeze["scenarios"] for i in s.get("target_obligation_ids", [])}
+    assert new in targets and old not in targets
+    frozen = workspace / EVIDENCE / "frozen/gold/nda.v2.json"
+    assert from_freeze["gold_sha256"]["nda"] == digest(frozen.read_bytes())
+
+    # A freeze that no longer verifies stops both; neither falls back to the drafts.
+    frozen.write_bytes(frozen.read_bytes() + b"\n")
+    for script in (generate, check):
+        with pytest.raises(ValueError, match="Frozen reference evidence has changed"):
+            script.main()

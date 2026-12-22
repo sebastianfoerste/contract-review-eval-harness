@@ -94,7 +94,11 @@ def _intake_files(root: Path, returned: Path, *, imported_names: bool = False) -
             raise ValueError(f"{case}: return must identify the registered second annotator")
         if b.review_context.annotator_id == a.review_context.annotator_id:
             raise ValueError(f"{case}: two annotation slots cannot identify the same author")
-        for field in ("party", "commercial_perspective", "governing_law", "jurisdiction", "objective", "risk_appetite"):
+        # Not commercial_perspective: it is prose about the document, and the two sides say
+        # different things in it by design. A draft records that it was upgraded from v1; the
+        # template sent to the second annotator states the instruction. Party and objective
+        # carry the standpoint both have to share.
+        for field in ("party", "governing_law", "jurisdiction", "objective", "risk_appetite"):
             if getattr(a.review_context, field) != getattr(b.review_context, field):
                 raise ValueError(f"{case}: review context differs in {field}; reconcile the task before comparing")
         comparison = _comparison(a, b)
@@ -247,6 +251,25 @@ def reference_status(root: Path) -> dict[str, Any]:
               "missing": missing, "errors": errors, "humanReviewRequired": True,
               "limitation": "File integrity and recorded decisions do not establish reviewer independence or legal correctness."}
     return {**result, "integritySha256": digest(encoded(result))}
+
+
+def current_gold_texts(root: Path) -> tuple[Literal["candidate", "frozen"], dict[str, str]]:
+    """The obligation sets as they stand: the verified freeze, or the drafts before one exists.
+
+    For artifacts derived from the gold, such as the robustness campaign. A freeze that no
+    longer verifies raises; falling back to the drafts would quietly rebuild the artifact
+    from annotations the adjudication has replaced.
+    """
+    if (root / EVIDENCE / "frozen").exists():
+        verify_frozen(root)
+        return "frozen", {
+            case: read_bytes(root / EVIDENCE / "frozen/gold" / f"{case}.v2.json").decode("utf-8")
+            for case in ALL_CASES
+        }
+    return "candidate", {
+        case: (root / paths.DRAFTS_DIRECTORY / f"{case}.candidate.v2.json").read_text(encoding="utf-8")
+        for case in ALL_CASES
+    }
 
 
 def load_verified_gold(root: Path, case: str) -> ExpectedAnswerV2:

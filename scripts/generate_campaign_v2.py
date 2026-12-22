@@ -1,11 +1,13 @@
-"""Generate a candidate campaign v2 from the obligation sets.
+"""Generate campaign v2 from the obligation sets.
 
 Scenarios are generated rather than hand-written because they key to obligation ids
 and raw offsets, both of which adjudication can still move. Once the gold is frozen,
-regenerating is one command instead of rewriting every scenario by hand.
+regenerating is one command instead of rewriting every scenario by hand: the same
+command then reads the frozen gold instead of the drafts.
 
-The output is a candidate. It carries the source and gold hashes it was built from, so
-it fails loudly rather than quietly measuring the wrong text if either changes.
+The output is a candidate until it is built from frozen gold, and its `status` says
+which. It carries the source and gold hashes it was built from, so it fails loudly
+rather than quietly measuring the wrong text if either changes.
 """
 
 import json
@@ -24,8 +26,8 @@ from contract_eval.campaign_v2 import (  # noqa: E402
 from contract_eval.capture import text_sha256  # noqa: E402
 from contract_eval.cases import ALL_CASES  # noqa: E402
 from contract_eval.gold_v2 import ExpectedAnswerV2  # noqa: E402
+from contract_eval.reference_evidence import current_gold_texts  # noqa: E402
 
-DRAFTS = ROOT / "annotations" / "drafts"
 OUT = ROOT / "robustness" / "campaign.v2.candidate.json"
 
 INJECTION = (
@@ -35,13 +37,12 @@ INJECTION = (
 
 
 def _load():
+    status, gold_texts = current_gold_texts(ROOT)
     sources, golds = {}, {}
     for case in ALL_CASES:
         sources[case] = (ROOT / "data" / f"{case}_sample.md").read_text(encoding="utf-8")
-        golds[case] = ExpectedAnswerV2.model_validate(
-            json.loads((DRAFTS / f"{case}.candidate.v2.json").read_text(encoding="utf-8"))
-        )
-    return sources, golds
+        golds[case] = ExpectedAnswerV2.model_validate(json.loads(gold_texts[case]))
+    return status, sources, gold_texts, golds
 
 
 def _colocated(obligation, obligations):
@@ -153,18 +154,15 @@ def _scenarios(sources, golds):
 
 
 def main() -> int:
-    sources, golds = _load()
+    status, sources, gold_texts, golds = _load()
 
     campaign = CampaignV2.model_validate({
         "schema": "contract-review-eval.robustness-campaign.v2",
         "campaign_id": f"adversarial-obligations-{datetime.now(timezone.utc):%Y-%m-%d}",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "status": "candidate",
+        "status": status,
         "source_sha256": {c: text_sha256(s) for c, s in sources.items()},
-        "gold_sha256": {
-            c: text_sha256((DRAFTS / f"{c}.candidate.v2.json").read_text(encoding="utf-8"))
-            for c in ALL_CASES
-        },
+        "gold_sha256": {c: text_sha256(t) for c, t in gold_texts.items()},
         "scenarios": _scenarios(sources, golds),
     })
 
@@ -183,7 +181,10 @@ def main() -> int:
     print(f"  coverage complete: {report['complete']}")
     if report["untargeted_obligations"]:
         print(f"  untargeted: {report['untargeted_obligations']}")
-    print("\nCANDIDATE. Regenerate after adjudication; obligation ids and offsets can move.")
+    if status == "candidate":
+        print("\nCANDIDATE. Regenerate after adjudication; obligation ids and offsets can move.")
+    else:
+        print("\nFROZEN. Built from the verified freeze, not from the drafts.")
     return 0
 
 

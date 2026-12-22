@@ -263,5 +263,53 @@ LEDGER_CORRECTIONS: tuple[tuple[str, str], ...] = (
 )
 
 
+# The same record for `offsets.py`, which the pack carries as a copy of
+# scripts/pack_offsets_helper.py. As sent, it returned a quote that stands once on a
+# single line even when the same words stand elsewhere over a line break, so it could give
+# the offsets of the wrong clause without saying so. tests/test_pack_offsets_helper.py
+# checks that the helper is the sent file plus exactly these replacements.
+OFFSETS_CORRECTIONS: tuple[tuple[str, str], ...] = (
+    (
+        """\
+of a rendered view often changes the whitespace, so a quote that does not match exactly
+is retried with runs of whitespace treated as equivalent, and the offsets still come
+back pointing into the file as delivered.
+""",
+        """\
+of a rendered view often changes the whitespace, so runs of whitespace are treated as
+equivalent, and the offsets still come back pointing into the file as delivered.
+""",
+    ),
+    (
+        """\
+resolved to the first hit, because the wrong span silently scores as a different duty.
+""",
+        """\
+resolved to the first hit, because the wrong span silently scores as a different duty.
+That holds when one of the two is broken over a line in the file and the other is not.
+""",
+    ),
+    (
+        """\
+    hits = []
+    start = source.find(quote)
+    while start != -1:
+        hits.append((start, start + len(quote)))
+        start = source.find(quote, start + 1)
+    if len(hits) == 1:
+        return hits[0]
+    if len(hits) > 1:
+        raise ValueError(f"appears {len(hits)} times; quote more surrounding text")
+
+    # Whitespace-insensitive retry, reported back in raw offsets.
+""",
+        """\
+    # Counted with runs of whitespace treated as equivalent, reported in raw offsets. An
+    # exact match is not taken first: the same words may stand elsewhere over a line break.
+""",
+    ),
+)
+
+
 if __name__ == "__main__":
     raise SystemExit(main())

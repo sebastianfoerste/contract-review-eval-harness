@@ -224,7 +224,8 @@ tool's matter review is scored from a file with `--review`, as shown below.
 
 Every attempt that returns or raises an error leaves a file in `captures/matters/<id>/`:
 the raw response when one came back, or a record of the failure when the call raised,
-so failed attempts can be counted. A capture is scored only as the matter, round and
+so failed attempts can be counted. A reply that came back but is not a valid review is
+recorded as a failed attempt and keeps its text. A capture is scored only as the matter, round and
 condition it was made for, and can be scored later without calling the model again:
 
 ```bash

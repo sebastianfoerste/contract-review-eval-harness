@@ -172,6 +172,40 @@ def test_fail_on_human_review_tightens_the_gate(capsys, own_case, tmp_path):
     assert (lenient, strict) == (0, 1)
 
 
+def test_an_answer_set_without_anchors_says_what_was_not_checked(capsys, own_case, tmp_path):
+    """Without anchors nothing locates a clause, so an unquoted flag cannot be found."""
+    contract, gold = own_case
+    # The flagged clause, termination, is not quoted.
+    review = _write(tmp_path / "review.json", _review(citations=[_review()["citations"][0]]))
+    argv = (review, "--contract", contract, "--gold", gold)
+
+    _, anchored, _ = _run(capsys, *argv)
+    assert "## Release decision: HUMAN_REVIEW_REQUIRED" in anchored
+    assert "| Risk flags without evidence | 1 |" in anchored
+    assert "Not checked" not in anchored
+
+    _write(gold, {key: value for key, value in GOLD.items() if key != "clause_anchors"})
+    code, unanchored, _ = _run(capsys, *argv)
+    assert code == 0
+    assert "## Release decision: PILOT_ELIGIBLE" in unanchored
+    assert "Every requirement that could be checked is met." in unanchored
+    assert "Every requirement is met" not in unanchored
+    assert "- Not checked: `risk.evidence`." in unanchored
+    note = "not checked: the answer set has no `clause_anchors`"
+    assert f"| Risk flags without evidence | n/a | {note} |" in unanchored
+    assert f"| Span coverage | n/a | {note} |" in unanchored
+
+
+def test_zero_coverage_with_anchors_is_a_result_and_not_a_missing_check(capsys, own_case, tmp_path):
+    contract, gold = own_case
+    heading = {"quote": "Consulting Agreement (synthetic)", "clause_type": "termination"}
+    review = _write(tmp_path / "review.json", _review(citations=[heading]))
+    _, out, _ = _run(capsys, review, "--contract", contract, "--gold", gold)
+    assert "| Span coverage | 0.00 |" in out
+    assert "| Risk flags without evidence | 1 |" in out
+    assert "Not checked" not in out
+
+
 def test_a_review_that_cites_nothing_is_rejected_for_citing_nothing(capsys, own_case, tmp_path):
     contract, gold = own_case
     # Grounding over zero citations is 0.0: rejected, though no quote is wrong.

@@ -11,7 +11,8 @@ cases under a stricter legal-review policy. It hashes the source contract, gold
 answer, and adapter output for each case, rejects any unsupported citation, and
 binds the suite decision to a reproducible integrity digest. `make
 certificate-verify` re-runs the offline adapter, recomputes every score and input
-digest, and fails on certificate tampering or benchmark drift.
+digest, and fails on certificate tampering or benchmark drift. A field that decides
+nothing, such as a diagnostic or an added key, is compared too.
 
 The [Adversarial Contract Robustness Lab](../examples/adversarial-robustness-report.md)
 adds eighteen deterministic minimal-pair scenarios across the NDA, SaaS and DPA
@@ -90,8 +91,10 @@ to integrity only once an input moves, and v3 certificates reproduce in full und
 policy they publish. Schema v3 was issued under policy v2 from v0.5.2 to v0.7.0-rc1, so a
 v3 certificate that names policy v2 is reproduced under the frozen v2 registry and the
 result says so in a `note`; any other policy id is rebuilt under the current policy and
-fails on `policy_mismatch`. Every result names the policy it applied in `policy`. An
-unknown schema fails closed naming the value it saw.
+fails on `policy_mismatch`. Every result names in `policy` the policy the certificate
+was checked under, except for an unknown schema, which fails closed naming the value it saw.
+A v1 or v2 certificate that publishes a different policy than its schema was issued under
+fails on `policy_mismatch` too.
 
 
 ## What it checks

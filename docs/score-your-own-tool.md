@@ -60,7 +60,9 @@ that breaks them:
 - every risk flag names a declared clause type and has exactly one non-blank
   `severity_rationale` entry;
 - if you give `clause_anchors` (a verbatim phrase locating each clause, used for span
-  coverage), there is exactly one per clause type;
+  coverage), there is exactly one per clause type. Without them the scorecard says that
+  it did not check whether each flagged clause was quoted from, and the review can be
+  `PILOT_ELIGIBLE` without that check;
 - each alias targets a declared clause type and does not shadow one.
 
 The bundled answer sets in `expected/` are worked examples, and

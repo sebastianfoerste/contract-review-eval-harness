@@ -38,8 +38,8 @@ _MISSING_SDK = (
 )
 
 
-class ParseKwargs(TypedDict):
-    """Every keyword argument a live request passes to `Messages.parse`.
+class RequestKwargs(TypedDict):
+    """Every keyword argument a live request passes to `Messages.create`.
 
     Typed with the SDK's own parameter types, so `uv run mypy` fails when an SDK
     release renames or drops one of them.
@@ -49,28 +49,48 @@ class ParseKwargs(TypedDict):
     max_tokens: int
     thinking: ThinkingConfigParam
     output_config: OutputConfigParam
-    output_format: type[BaseModel]
     messages: list[MessageParam]
 
 
-def parse_kwargs(model: str, prompt: str, output_format: type[BaseModel]) -> ParseKwargs:
-    """Build the `Messages.parse` call in one place.
+def output_schema(output_model: type[BaseModel]) -> dict[str, Any]:
+    """The JSON Schema the API is asked to hold the reply to.
+
+    The SDK's own transformation, the one `Messages.parse` applies, so the request is
+    the one `parse` would send.
+    """
+    try:
+        from anthropic import transform_schema
+    except ImportError as exc:  # pragma: no cover - optional dependency
+        raise RuntimeError(_MISSING_SDK) from exc
+    return transform_schema(output_model)
+
+
+def request_kwargs(model: str, prompt: str, output_model: type[BaseModel]) -> RequestKwargs:
+    """Build the `Messages.create` call in one place.
+
+    `create` with the schema in `output_config.format`, not `parse`: `parse` validates
+    the reply inside the SDK call, so a reply that is cut off, malformed or off the
+    schema raises there and its text never reaches the caller. Those are the attempts a
+    capture has to keep. The caller records the text first and validates it afterwards.
 
     `tests/test_live_sdk_contract.py` binds what this returns to the installed SDK's
-    `parse` signature, which is what pins the `anthropic` floor in pyproject.toml. The
-    bump from anthropic 0.112 to 2.x merged with no such check; a renamed keyword
-    would have surfaced as an `AttributeError` or `TypeError` on the first live run.
+    `create` signature and compares the request with the one `parse` sends, which is
+    what pins the `anthropic` floor in pyproject.toml. The bump from anthropic 0.112 to
+    2.x merged with no such check; a renamed keyword would have surfaced as an
+    `AttributeError` or `TypeError` on the first live run.
     """
     # The SDK types `effort` as a Literal of the levels it knows. The level is read
     # from the environment and validated by the API, so it is cast rather than
     # checked against a list here that would go stale.
-    output_config: OutputConfigParam = {"effort": cast(Any, _EFFORT)}
+    output_config: OutputConfigParam = {
+        "effort": cast(Any, _EFFORT),
+        "format": {"type": "json_schema", "schema": output_schema(output_model)},
+    }
     return {
         "model": model,
         "max_tokens": _MAX_TOKENS,
         "thinking": {"type": "adaptive"},
         "output_config": output_config,
-        "output_format": output_format,
         "messages": [{"role": "user", "content": prompt}],
     }
 
@@ -103,6 +123,10 @@ CONTRACT:
 
 
 class LiveAdapter:
+    # The request carries the schema, so the whole reply has to be the review. JSON found
+    # inside other text is not one: the model may have refused around it.
+    whole_reply_is_the_review = True
+
     def __init__(self, model: str | None = None) -> None:
         self.model = model or os.environ.get("CONTRACT_EVAL_MODEL") or DEFAULT_MODEL
         if not os.environ.get("ANTHROPIC_API_KEY"):
@@ -142,7 +166,7 @@ class LiveAdapter:
         # The response shape is constrained by the schema itself. Asking for JSON
         # in prose and slicing braces out of the reply was the pre-structured-output
         # workaround; the schema is now the single definition of the contract.
-        message = client.messages.parse(**parse_kwargs(self.model, prompt, ReviewOutput))
+        message = client.messages.create(**request_kwargs(self.model, prompt, ReviewOutput))
         raw_text = "".join(block.text for block in message.content if block.type == "text")
 
         usage = getattr(message, "usage", None)
@@ -191,7 +215,7 @@ class LiveAdapter:
 
         client = anthropic.Anthropic(max_retries=0, timeout=_TIMEOUT_SECONDS)
         prompt = _PROMPT_V2.format(source=source_text)
-        message = client.messages.parse(**parse_kwargs(self.model, prompt, ReviewOutputV2))
+        message = client.messages.create(**request_kwargs(self.model, prompt, ReviewOutputV2))
         if getattr(message, "stop_reason", None) == "max_tokens":
             raise RuntimeError(
                 f"model response hit the {_MAX_TOKENS} token limit and is truncated; "

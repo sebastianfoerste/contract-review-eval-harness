@@ -3,6 +3,7 @@
   "spec_id": "live-run-claude-opus-5-2026-09-01",
   "report_date": "2026-09-01",
   "model_label": "claude-opus-5",
+  "harness_version": "0.7.0rc1",
   "comparison_only": true,
   "disclosures": [
     "One exploratory run against three synthetic agreements.",
@@ -101,5 +102,5 @@
       "hallucination_count": 0
     }
   ],
-  "report_sha256": "741bfb54ada2f08463ceac5d5fc4a573f8d16ef9555451547d4800e38801a405"
+  "report_sha256": "898aa7afedc0456a1cee9bda710138d7e0fa3407b37739f14c936ce091fc43c6"
 }
