@@ -58,11 +58,15 @@ def test_bridge_result_is_the_cli_result_for_the_same_file(case, aliases, tmp_pa
 def test_each_example_reaches_its_decision(case):
     reviews = SAMPLES["cases"][case]["reviews"]
     decisions = {name: _score(review, case)["result"]["decision"] for name, review in reviews.items()}
-    assert decisions == {
+    expected = {
         "stub": "REJECT",
         "grounded": "HUMAN_REVIEW_REQUIRED",
         "answer_key": "PILOT_ELIGIBLE",
+        "one_word": "REJECT",
     }
+    if case in site.HIDDEN_EXCEPTION:
+        expected["hidden_exception"] = "HUMAN_REVIEW_REQUIRED"
+    assert decisions == expected
 
 
 @pytest.mark.parametrize("case", ALL_CASES)
@@ -171,3 +175,83 @@ def test_the_page_renders_the_scorecard_rows_in_the_scorecard_order():
 
     assert page_labels == python_labels
     assert "Short citations" in page_labels and "Risk flags without evidence" in page_labels
+
+
+@pytest.mark.parametrize("case", ALL_CASES)
+def test_the_one_word_review_passed_policy_v2_and_fails_the_current_policy(case):
+    payload = _score(SAMPLES["cases"][case]["reviews"]["one_word"], case)
+    policies = {row["policy"]: row for row in payload["policies"]}
+    assert policies["v2"]["decision"] == "PILOT_ELIGIBLE"
+    assert policies["v2"]["blockers"] == [] and policies["v2"]["review_items"] == []
+    current = payload["policies"][-1]
+    assert current["policy"] == "v2.1"
+    assert current["decision"] == payload["result"]["decision"] == "REJECT"
+    assert "degenerate_citation_detected" in current["blockers"]
+
+
+@pytest.mark.parametrize("case", ALL_CASES)
+@pytest.mark.parametrize("example", ["stub", "grounded", "answer_key"])
+def test_the_policy_comparison_ends_with_the_decision_the_result_records(case, example):
+    payload = _score(SAMPLES["cases"][case]["reviews"][example], case)
+    current = payload["policies"][-1]
+    assert current["decision"] == payload["result"]["decision"]
+    assert current["blockers"] == payload["result"]["blockers"]
+    assert current["review_items"] == payload["result"]["review_items"]
+
+
+@pytest.mark.parametrize("case", sorted(site.HIDDEN_EXCEPTION))
+def test_a_hidden_exception_is_a_diagnostic_finding_on_its_quote(case):
+    spec = site.HIDDEN_EXCEPTION[case]
+    payload = _score(SAMPLES["cases"][case]["reviews"]["hidden_exception"], case)
+    notes = [row for row in payload["findings"] if row["key"] == "quote_omits_qualifier"]
+    hidden = [row for row in notes if row["label"].strip("“”") == spec["quote"]]
+    assert len(hidden) == 1
+    assert hidden[0]["status"] == "note" and hidden[0]["span"] is not None
+    # The quote itself passes every citation rule; only the severity call is caught.
+    assert payload["result"]["blockers"] == []
+    assert payload["result"]["review_items"] == ["risk_severity_mismatch"]
+
+
+def test_the_hidden_exception_quote_is_verbatim_and_long_enough():
+    from contract_eval.scorer import MIN_QUOTE_WORDS, grounded_span, quote_word_count
+
+    for case, spec in site.HIDDEN_EXCEPTION.items():
+        contract = SAMPLES["cases"][case]["contract"]
+        assert grounded_span(contract, spec["quote"]) is not None
+        assert quote_word_count(spec["quote"]) >= MIN_QUOTE_WORDS
+
+
+def test_quote_notes_never_change_the_decision_or_the_export():
+    review = SAMPLES["cases"]["nda"]["reviews"]["hidden_exception"]
+    payload = _score(review, "nda")
+    assert "quote_omits_qualifier" not in payload["result"]["review_items"]
+    assert "quote_omits_qualifier" not in json.dumps(payload["result"])
+
+
+def test_redline_examples_reach_their_decisions():
+    examples = SAMPLES["cases"]["nda"]["redlines"]["examples"]
+    decisions = {
+        name: json.loads(bridge.redline_text(json.dumps(example), "nda"))["result"]["decision"]
+        for name, example in examples.items()
+    }
+    assert decisions == {"gold": "SURGICAL", "heavy": "NEEDS_EDIT", "risk_open": "RISK_OPEN"}
+    assert SAMPLES["cases"]["nda"]["redlines"]["status"] == "draft"
+    assert SAMPLES["cases"]["saas"]["redlines"] is None
+
+
+def test_redline_errors_are_messages_without_tracebacks():
+    assert json.loads(bridge.redline_text('{"redlines": []}', "saas")) == {
+        "error": "No gold redlines exist for the saas contract yet."
+    }
+    error = json.loads(bridge.redline_text('{"clauses": []}', "nda"))["error"]
+    assert error.startswith('The redlines must be a JSON object with a "redlines" list')
+    assert "Traceback" not in error
+
+
+def test_the_page_offers_every_example_the_samples_carry():
+    page = (ROOT / "playground" / "index.html").read_text(encoding="utf-8")
+    names = {name for info in SAMPLES["cases"].values() for name in info["reviews"]}
+    for name in names:
+        assert f'<option value="{name}">' in page
+    for name in SAMPLES["cases"]["nda"]["redlines"]["examples"]:
+        assert f'<option value="{name}">' in page

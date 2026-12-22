@@ -172,6 +172,28 @@ mark.grounded { background: var(--soft-green); box-shadow: 0 0 0 2px var(--soft-
 .locate-button { font-size: 11px; }
 .export-bar small { display: block; font-size: 10px; color: var(--muted); margin-top: 3px; }
 .basis code { font: 10.5px "SFMono-Regular", Consolas, monospace; background: var(--chip); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
+.demo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 11px; color: var(--muted); }
+.policy-compare { font-size: 11px !important; color: var(--muted) !important; font-variant-numeric: tabular-nums; }
+.policy-compare b { font: 600 11px "SFMono-Regular", Consolas, monospace; color: var(--ink); }
+.policy-compare .changed { color: var(--red); }
+#quote-note button { font-size: 12px; }
+.redline-panel { margin-top: 20px; }
+.redline-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.3fr); gap: 0; align-items: start; }
+.redline-grid > .draft-controls { border-right: 1px solid var(--line); }
+.redline-label { margin-top: 16px; }
+.redline-input { height: 260px; border: 1px solid var(--line); border-radius: 5px; padding: 12px 14px; }
+.redline-run-area { padding: 14px 0 4px; }
+.redline-results { padding: 18px 0 0; }
+.redline-summary { margin: 0 24px 12px; font-size: 11.5px; color: var(--list-ink); line-height: 1.6; }
+.redline-table { margin: 0 24px 16px; border: 1px solid var(--line); border-radius: 6px; }
+.redline-table table { border-collapse: collapse; width: 100%; font-size: 11px; }
+.redline-table th, .redline-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--divider); vertical-align: top; }
+.redline-table th { font-weight: 600; color: var(--muted); background: var(--subtle); }
+.redline-table td:nth-child(3), .redline-table td:nth-child(4), .redline-table td:nth-child(5) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.redline-table tr:last-child td { border-bottom: 0; }
+.redline-table .over { color: var(--red); font-weight: 600; }
+.explainer { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1050px) { .redline-grid { grid-template-columns: 1fr; } .redline-grid > .draft-controls { border-right: 0; border-bottom: 1px solid var(--line); } .explainer { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1500px) { main { padding-top: 50px; } h1 { font-size: 50px; } .intro { margin-bottom: 40px; } }
 @media (max-width: 1050px) { .site-header, footer { padding-inline: 28px; } main { padding-inline: 28px; } .workspace { grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr); gap: 16px; } .scope-note { width: 220px; } .run-area { flex-wrap: wrap; gap: 8px; } .shortcut { display: none; } .metrics > div { padding: 10px 8px; } .explainer { gap: 20px; } }
 @media (max-width: 800px) { .workspace { grid-template-columns: 1fr; } .scope-note { display: none; } .intro { margin-bottom: 25px; } h1 { font-size: 40px; } .empty-state { min-height: 350px; } .explainer { grid-template-columns: 1fr; gap: 5px; } footer { flex-direction: column; gap: 8px; } .findings { max-height: none; } }

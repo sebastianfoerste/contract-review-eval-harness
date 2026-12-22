@@ -95,7 +95,7 @@ def test_resolve_input_leaves_existing_and_absolute_paths_alone(tmp_path):
 
 def test_the_wheel_ships_every_input_the_resolver_serves():
     shipped = _force_include()
-    for name in (*paths.CASE_DIRECTORIES, paths.CAMPAIGN_FILE, paths.DRAFTS_DIRECTORY):
+    for name in (*paths.CASE_DIRECTORIES, paths.CAMPAIGN_FILE, paths.DRAFTS_DIRECTORY, paths.REDLINES_DIRECTORY):
         assert shipped.get(name) == f"contract_eval/{paths.BUNDLE_DIRECTORY}/{name}", name
     # Frozen reference evidence changes which gold the obligation path loads. Once it
     # exists, a wheel without it would quietly score against the draft instead.

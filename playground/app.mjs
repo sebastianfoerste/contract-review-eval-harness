@@ -8,6 +8,13 @@ const STATUS_ORDER = { blocker: 0, review: 1, note: 2, pass: 3 };
 let worker, timer, ready = false, busy = false, samples = null;
 let scored = null, checkedKey = "", pendingKey = "", requestId = 0;
 let filter = "open", modified = false, expanded = false, reviewName = "";
+let redlineRequest = 0, redlineScored = null;
+const REDLINE_DECISIONS = { RISK_OPEN: "reject", NEEDS_EDIT: "human", SURGICAL: "pilot" };
+const REDLINE_NOTES = {
+  SURGICAL: "Every risk is closed within the footprint of the gold redline, with no collateral edits.",
+  NEEDS_EDIT: "Every risk is closed, but the edits are heavier or broader than the gold redline.",
+  RISK_OPEN: "At least one risk the gold redlines close is still open.",
+};
 
 const settings = () => ({ case: $("case").value, aliases: $("aliases").checked ? "on" : "off" });
 // The case and the alias setting are part of what was scored, so either change makes a result stale.
@@ -59,6 +66,20 @@ function syncDraft() {
   $("result-state").textContent = busy ? "Scoring review" : scored ? (current ? "Score complete" : "Review changed") : "Awaiting score";
   document.querySelector(".results-panel").setAttribute("aria-busy", String(busy));
   document.querySelectorAll(".locate-button").forEach(button => { button.disabled = !current; });
+  syncRedline();
+}
+
+function redlineInfo() {
+  return samples?.cases[$("case").value]?.redlines ?? null;
+}
+
+function syncRedline() {
+  const info = redlineInfo();
+  $("redline-run").disabled = !ready || busy || !info;
+  $("redline-load").disabled = !info;
+  $("redline-example").disabled = !info;
+  $("redline-input").disabled = !info;
+  $("redline-export").disabled = !redlineScored || busy;
 }
 
 input.addEventListener("input", () => {
@@ -102,7 +123,25 @@ function showCase() {
     ? `Answer set: ${info.clause_count} clauses, ${info.risk_count} risks, judged for the ${context.party}. Governing law: ${context.governing_law}. Risk appetite: ${context.risk_appetite}.`
     : `Answer set: ${info.clause_count} clauses, ${info.risk_count} risks.`;
   $("contract-title").textContent = info.title;
+  for (const option of $("example").options) option.disabled = !info.reviews[option.value];
+  if ($("example").selectedOptions[0]?.disabled) $("example").value = "stub";
+  const redlines = info.redlines;
+  $("redline-context").textContent = redlines
+    ? "Finding the risk is stage one. This bench scores the edit: did it close the risk, how many tokens changed against the gold redline, and did anything else change."
+    : "No gold redlines exist for this contract yet. Choose the Mutual NDA to use the redline bench.";
+  if (redlines && !$("redline-input").value) loadRedlineExample();
+  if (!redlines) { $("redline-input").value = ""; $("redline-results").hidden = true; redlineScored = null; $("redline-state").textContent = "No gold redlines"; }
+  else if (!redlineScored) $("redline-state").textContent = "Awaiting score";
   renderContract();
+  syncRedline();
+}
+
+function loadRedlineExample() {
+  const example = redlineInfo()?.examples[$("redline-example").value];
+  if (!example) return;
+  const { _comment, ...redlines } = example;
+  $("redline-input").value = JSON.stringify(redlines, null, 2);
+  showError("redline-error");
 }
 
 function loadExample() {
@@ -129,6 +168,40 @@ async function loadSamples() {
 $("load-example").onclick = async () => {
   if (!samples) await loadSamples();
   loadExample();
+};
+$("demo-the").onclick = async () => {
+  if (!samples) await loadSamples();
+  if (!samples) return;
+  $("example").value = "one_word";
+  const review = samples.cases[$("case").value].reviews.one_word;
+  if (!replaceReview(JSON.stringify(review, null, 2))) return;
+  if (ready && !busy) runScore();
+  else $("status").textContent = "The demo review is in place. Press Score review once the scorer is ready.";
+};
+$("quote-note-show").onclick = () => {
+  filter = "citation";
+  document.querySelectorAll("[data-filter]").forEach(item => item.setAttribute("aria-pressed", String(item.dataset.filter === filter)));
+  renderFindings();
+  $("findings").scrollIntoView({ block: "nearest", behavior: "instant" });
+};
+$("redline-load").onclick = () => { loadRedlineExample(); };
+$("redline-input").addEventListener("input", () => { showError("redline-error"); if (redlineScored) $("redline-state").textContent = "Redlines changed"; });
+$("redline-run").onclick = () => {
+  if (!ready || busy || !redlineInfo()) return;
+  let parsed;
+  try { parsed = JSON.parse($("redline-input").value); }
+  catch { showError("redline-error", "The redlines are not valid JSON. Check quotation marks, commas and brackets."); return; }
+  if (!parsed || !Array.isArray(parsed.redlines)) { showError("redline-error", 'Add a "redlines" list of {"clause_type": …, "revised": …} entries.'); return; }
+  showError("redline-error");
+  busy = true;
+  redlineRequest += 1;
+  $("redline-state").textContent = "Scoring redlines";
+  syncDraft();
+  timer = setTimeout(() => runtimeFailed("The redline score timed out. Retry the scorer and score again."), 30000);
+  worker.postMessage({ type: "redline", id: redlineRequest, text: $("redline-input").value, case: $("case").value });
+};
+$("redline-export").onclick = () => {
+  if (redlineScored && !busy) download(redlineScored.markdown, `redline-${redlineScored.result.case}.md`, "text/markdown;charset=utf-8");
 };
 $("case").onchange = () => {
   showCase();
@@ -214,6 +287,20 @@ function startRuntime() {
           syncDraft();
         }
       }
+      if (data.type === "redline_result" && data.id === redlineRequest) {
+        clearTimeout(timer);
+        busy = false;
+        redlineScored = data;
+        renderRedline();
+        syncDraft();
+      }
+      if (data.type === "redline_error" && data.id === redlineRequest) {
+        clearTimeout(timer);
+        busy = false;
+        $("redline-state").textContent = "Not scored";
+        showError("redline-error", data.text);
+        syncDraft();
+      }
       if (data.type === "result" && data.id === requestId) {
         clearTimeout(timer);
         busy = false;
@@ -288,6 +375,12 @@ function renderResult() {
   $("decision").className = `decision ${DECISIONS[result.decision]}`;
   $("decision-value").textContent = result.decision;
   $("decision-note").textContent = scored.note;
+  renderPolicies(scored.policies ?? []);
+  const omissions = scored.findings.filter(f => f.key === "quote_omits_qualifier").length;
+  $("quote-note").hidden = omissions === 0;
+  $("quote-note-text").textContent = omissions === 1
+    ? "1 quotation stops before an exception or condition in its sentence. Diagnostic only; the decision is unchanged."
+    : `${omissions} quotations stop before an exception or condition in their sentence. Diagnostic only; the decision is unchanged.`;
   const counts = [["count-blockers", result.blockers.length], ["count-review", result.review_items.length]];
   for (const [id, count] of counts) {
     $(id).textContent = count;
@@ -305,6 +398,46 @@ function renderResult() {
   $("export-hint").replaceChildren("Take the result with you", node("small", "", `Matches the CLI on the saved review: contract-eval score ${name} --case ${result.case}${result.alias_mode === "off" ? " --aliases off" : ""}`));
   renderContract();
   renderFindings();
+}
+
+function renderPolicies(policies) {
+  const line = $("policy-compare");
+  line.replaceChildren();
+  if (!policies.length) return;
+  const [older, current] = [policies[0], policies[policies.length - 1]];
+  line.append("Same scores under ");
+  policies.forEach((policy, index) => {
+    if (index) line.append(" · ");
+    line.append(`policy ${policy.policy}${policy === current ? " (current)" : ""}: `, node("b", policy.decision !== current.decision ? "changed" : "", policy.decision));
+  });
+  line.append(older.decision !== current.decision
+    ? `. Policy ${current.policy} added the three-word minimum for quotations and the evidence rule for flagged clauses.`
+    : ".");
+}
+
+function renderRedline() {
+  const result = redlineScored.result;
+  const s = result.summary;
+  $("redline-results").hidden = false;
+  $("redline-draft").hidden = result.gold_status !== "draft";
+  $("redline-decision").className = `decision ${REDLINE_DECISIONS[result.decision]}`;
+  $("redline-decision-value").textContent = result.decision;
+  $("redline-decision-note").textContent = REDLINE_NOTES[result.decision];
+  const fmt = value => value === null || value === undefined ? "n/a" : value.toFixed(2);
+  $("redline-summary").textContent = `Risks closed: ${s.risks_closed} of ${s.gold_clauses}. Mean diff ratio ${fmt(s.mean_diff_ratio)} against ${fmt(s.mean_gold_diff_ratio)} for the gold redlines. Blast radius ${fmt(s.blast_radius)}: ${s.collateral_tokens} of ${s.edited_tokens} edited tokens fall in clauses the gold redlines leave unchanged.`;
+  $("redline-table").replaceChildren(...result.clauses.map(c => {
+    const row = node("tr");
+    const limit = c.mode === "surgical" ? fmt(c.footprint_limit) : c.mode === "fallback" ? `fidelity ${fmt(c.fidelity)}` : "0.00";
+    const over = c.issues.includes("footprint_exceeded") || c.issues.includes("collateral_edit");
+    row.append(node("td", "", c.clause_type), node("td", "", c.mode ?? c.status),
+      node("td", over ? "over" : "", fmt(c.diff_ratio)), node("td", "", fmt(c.gold_diff_ratio)), node("td", "", limit));
+    const issues = node("td");
+    if (!c.issues.length) issues.append(node("span", "badge pass", "none"));
+    c.issues.forEach(code => issues.append(node("span", `badge ${code === "risk_not_closed" || code === "redline_missing" ? "blocker" : "review"}`, code), " "));
+    row.append(issues);
+    return row;
+  }));
+  $("redline-state").textContent = "Score complete";
 }
 
 function selectFindings(findings) {

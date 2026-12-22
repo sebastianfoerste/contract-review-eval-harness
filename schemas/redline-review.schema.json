@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/sebastianfoerste/contract-review-eval-harness/main/schemas/redline-review.schema.json",
+  "$defs": {
+    "RedlineEdit": {
+      "properties": {
+        "clause_type": {
+          "title": "Clause Type",
+          "type": "string"
+        },
+        "revised": {
+          "description": "The full clause after the edit.",
+          "title": "Revised",
+          "type": "string"
+        }
+      },
+      "required": [
+        "clause_type",
+        "revised"
+      ],
+      "title": "RedlineEdit",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "redlines": {
+      "items": {
+        "$ref": "#/$defs/RedlineEdit"
+      },
+      "title": "Redlines",
+      "type": "array"
+    }
+  },
+  "required": [
+    "redlines"
+  ],
+  "title": "RedlineReview",
+  "type": "object"
+}

@@ -1,0 +1,76 @@
+{
+  "case": "nda",
+  "status": "draft",
+  "comment": "DRAFT gold redlines for the synthetic mutual NDA, reviewed from the Disclosing Party's side under German law, matching expected/nda.json. Prepared with AI assistance as a worked example of the redline scorer and NOT yet reviewed by Annotator A. They are outside ALL_CASES, every certificate and every release decision. Each clause the answer set flags as a risk has one redline: a proposed edit, the phrases the fix must contain or remove, and the reason. Clauses not listed here should come back unchanged; an edit to them is a collateral edit.",
+  "clauses": {
+    "definition": {
+      "gold": "Confidential Information means any and all information disclosed by either party to the other, whether oral, written, or electronic, whether or not marked as confidential, but excludes information that is or becomes public other than through a breach of this Agreement, was lawfully known to the Receiving Party before disclosure, or is independently developed by the Receiving Party.",
+      "mode": "surgical",
+      "must_include": [
+        "becomes public",
+        "lawfully known",
+        "independently developed"
+      ],
+      "must_remove": [],
+      "rationale": "Add the three standard carve-outs so the scope of protection is defensible; keep the broad base definition, which favours the discloser."
+    },
+    "term": {
+      "gold": "This Agreement and the obligations of confidentiality set out herein shall remain in effect for five (5) years from the date of this Agreement, and for trade secrets for as long as they remain trade secrets.",
+      "mode": "surgical",
+      "must_include": [
+        "years",
+        "trade secrets"
+      ],
+      "must_remove": [
+        "in perpetuity"
+      ],
+      "rationale": "Replace the perpetual term with a defined survival period and protect trade secrets for as long as they remain secret."
+    },
+    "permitted_disclosure": {
+      "gold": "The Receiving Party may disclose Confidential Information where disclosure is required by law, court order, or a competent regulatory authority, provided that the Receiving Party, where legally permitted, gives the Disclosing Party prompt prior written notice and reasonable cooperation in seeking a protective order.",
+      "mode": "surgical",
+      "must_include": [
+        "notice|notify",
+        "protective order"
+      ],
+      "must_remove": [
+        "first obtains the prior written consent"
+      ],
+      "rationale": "Swap the consent condition the Receiving Party cannot honour under compulsion for notice where lawful and cooperation in seeking protective relief."
+    },
+    "residual_knowledge": {
+      "gold": "Information retained in the unaided memory of the Receiving Party's personnel remains Confidential Information and may not be used for the benefit of any third party.",
+      "mode": "fallback",
+      "must_include": [
+        "remains Confidential Information"
+      ],
+      "must_remove": [
+        "including for the benefit of third parties"
+      ],
+      "rationale": "The residuals clause defeats section 2, so the playbook swaps in its approved fallback clause instead of editing it."
+    },
+    "assignment": {
+      "gold": "The Receiving Party may assign this Agreement, in whole or in part, only with the prior written consent of the Disclosing Party.",
+      "mode": "surgical",
+      "must_include": [
+        "prior written consent"
+      ],
+      "must_remove": [
+        "no consent is required",
+        "including a competitor"
+      ],
+      "rationale": "Require the discloser's consent to any assignment, which keeps a competitor out."
+    },
+    "notices": {
+      "gold": "Notices under this Agreement are effective on receipt by email at the address stated in the signature block.",
+      "mode": "surgical",
+      "must_include": [
+        "on receipt"
+      ],
+      "must_remove": [
+        "effective when sent"
+      ],
+      "rationale": "Move the risk of a lost email back to the sender by making notice effective on receipt."
+    }
+  }
+}

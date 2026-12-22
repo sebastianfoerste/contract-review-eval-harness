@@ -61,6 +61,8 @@ The same stub reaches 0.95 to 0.96 clause F1 on all three bundled contracts, aga
 - Citation grounding as an exact span of the normalised source; unsupported or fabricated citations.
 - Adversarial minimal-pair changes: critical false reassurance, required abstention, instruction injection, semantic invariance, repeated-run consistency.
 - Input drift and suite-level release eligibility (`PILOT_ELIGIBLE`, `HUMAN_REVIEW_REQUIRED`, `REJECT`).
+- Redline edits against gold redlines (draft, NDA only), and quotations that stop before an exception. See [redlines and quote context](redlines-and-quote-context.md).
+- Your own pass/fail judge against human labels, and repeated runs against each other. See [judge calibration and consistency](judge-calibration-and-consistency.md).
 - Matter review: several documents read for one client, scored on conflicts between them, the position to take on each term, and the questions the file cannot answer. It runs from a checkout, and the first matter's answers are drafts. See [matter evaluation](MATTER_EVALUATION.md).
 
 `make test` is a regression gate, not an approval: a green CI run is not an approved benchmark result. The release policy is the eligibility decision, and the release certificate records it for the bundled reviews. See [certificate and robustness](certificate-and-robustness.md).
@@ -131,7 +133,7 @@ Open tools by [@sebastianfoerste](https://github.com/sebastianfoerste) that trea
 ## Limitations and safety
 
 - **Synthetic data.** Every contract under `data/` and every matter document under `matters/` is fabricated for evaluation. No real agreement, client or personal data.
-- **Single annotator.** The gold sets encode one reviewer's judgment; no second-annotator review or blind adjudication yet. That reviewer is a hard external dependency for gold schema v2.
+- **Single annotator.** The gold sets encode one reviewer's judgment; no second-annotator review or blind adjudication yet. The blind pack was sent on 2026-09-06 and has not come back. That reviewer is a hard external dependency for gold schema v2.
 - **Bounded scope.** Three contract types (NDA, SaaS, DPA), thirty-two expected clauses of twenty-nine types and eighteen perturbations. Not a general contract-understanding benchmark.
 - **Review-gated, not legal advice.** Every flagged risk and citation must be confirmed by a qualified lawyer. Pilot eligibility never authorizes autonomous contract reliance.
 - Live-model output is non-deterministic; a committed live run is a dated snapshot, not a stable benchmark.

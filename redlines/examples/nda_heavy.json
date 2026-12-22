@@ -1,0 +1,33 @@
+{
+  "_comment": "Example redlines that close every risk but rewrite more than needed: a verbose permitted-disclosure clause with new obligations, a reworded assignment clause and an edit to governing law, which the gold redlines leave unchanged. Synthetic.",
+  "redlines": [
+    {
+      "clause_type": "definition",
+      "revised": "Confidential Information means any and all information disclosed by either party to the other, whether oral, written, or electronic, whether or not marked as confidential, but excludes information that is or becomes public other than through a breach of this Agreement, was lawfully known to the Receiving Party before disclosure, or is independently developed by the Receiving Party."
+    },
+    {
+      "clause_type": "term",
+      "revised": "This Agreement and the obligations of confidentiality set out herein shall remain in effect for five (5) years from the date of this Agreement, and for trade secrets for as long as they remain trade secrets."
+    },
+    {
+      "clause_type": "permitted_disclosure",
+      "revised": "Where the Receiving Party is legally compelled by law, court order or any competent regulatory authority to disclose any Confidential Information, the Receiving Party shall, to the extent legally permitted, notify the Disclosing Party in writing within twenty-four (24) hours by certified mail and by email, shall consult with the Disclosing Party on the timing and content of any disclosure, shall use best efforts to obtain a protective order, and shall disclose only that portion of the Confidential Information it is legally required to disclose."
+    },
+    {
+      "clause_type": "residual_knowledge",
+      "revised": "Information retained in the unaided memory of the Receiving Party's personnel remains Confidential Information and may not be used for the benefit of any third party."
+    },
+    {
+      "clause_type": "assignment",
+      "revised": "Neither this Agreement nor any of the rights, interests or obligations under it may be assigned or transferred by the Receiving Party, in whole or in part, by operation of law or otherwise, without the prior written consent of the Disclosing Party, and any purported assignment without such consent shall be null and void."
+    },
+    {
+      "clause_type": "notices",
+      "revised": "Notices under this Agreement are effective on receipt by email at the address stated in the signature block."
+    },
+    {
+      "clause_type": "governing_law",
+      "revised": "This Agreement and any non-contractual obligations arising out of or in connection with it shall be governed exclusively by and construed in accordance with the laws of the Federal Republic of Germany."
+    }
+  ]
+}

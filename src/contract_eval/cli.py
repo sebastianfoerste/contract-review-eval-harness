@@ -371,6 +371,118 @@ def score(
     return result.to_dict()
 
 
+def redline(review: Path, *, case: str) -> dict:
+    """Score a redline JSON against a bundled case's gold redlines."""
+    from pydantic import ValidationError
+
+    from contract_eval.api import load_case
+    from contract_eval.redline import RedlineReview, load_gold_redlines, score_redlines
+
+    try:
+        target = load_case(case)
+        gold = load_gold_redlines(case)
+        edits = RedlineReview.model_validate_json(review.read_text(encoding="utf-8"))
+    except ValidationError as exc:
+        raise ScoreInputError(
+            f"{review} is not a redline JSON (see schemas/redline-review.schema.json):\n{exc}"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+    return score_redlines(target.source_text, target.expected.clause_anchors, gold, edits)
+
+
+def redline_exit_code(decision: str, fail_on: str = "risk-open") -> int:
+    """1 when a risk stays open; with --fail-on needs-edit, also when edits are too heavy."""
+    failing = {"RISK_OPEN"} if fail_on == "risk-open" else {"RISK_OPEN", "NEEDS_EDIT"}
+    return 1 if decision in failing else 0
+
+
+def quote_check(review: Path, *, case: str) -> list[dict]:
+    """The exceptions and conditions a review's quotations stop short of. Diagnostic only."""
+    from pydantic import ValidationError
+
+    from contract_eval.api import load_case, load_review
+    from contract_eval.quote_context import omitted_qualifiers
+
+    try:
+        target = load_case(case)
+        parsed, _ = load_review(review)
+    except ValidationError as exc:
+        raise ScoreInputError(
+            f"{review} is not a plain review JSON (see schemas/review-output.schema.json):\n{exc}"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+    return [item.to_dict() for item in omitted_qualifiers(target.source_text, parsed.citations)]
+
+
+def render_quote_check(case: str, items: list[dict]) -> str:
+    lines = [f"# Quote context: {case}", ""]
+    if not items:
+        return "\n".join([*lines, "No grounded quotation stops short of an exception or condition.", ""])
+    lines += [
+        "Each row is a grounded quotation that leaves out a qualifier in the same sentence, or "
+        "one that opens the next sentence. A diagnostic: read the clause again; the release "
+        "decision does not change.", "",
+        "| # | Clause | Marker | Where | Quotation | Context |",
+        "| ---: | --- | --- | --- | --- | --- |",
+    ]
+    for item in items:
+        quote = item["quote"].replace("|", "\\|")
+        excerpt = item["excerpt"].replace("|", "\\|")
+        lines.append(
+            f"| {item['citation_index']} | {item['clause_type']} | {item['marker']} | {item['position']} "
+            f"| {quote} | {excerpt} |"
+        )
+    return "\n".join([*lines, ""])
+
+
+def judge_check(labels: Path, *, observed: str | None = None) -> dict:
+    """Measure a pass/fail judge against human labels; `observed` is "passes/total"."""
+    from pydantic import ValidationError
+
+    from contract_eval.judge_calibration import JudgeLabels, calibrate
+
+    passes = total = None
+    if observed is not None:
+        head, slash, tail = observed.partition("/")
+        if not slash or not head.strip().isdigit() or not tail.strip().isdigit():
+            raise ScoreInputError(f"--observed takes passes/total, such as 720/1000, got {observed!r}")
+        passes, total = int(head), int(tail)
+    try:
+        data = JudgeLabels.model_validate_json(labels.read_text(encoding="utf-8"))
+        return calibrate(data, observed_passes=passes, observed_n=total)
+    except ValidationError as exc:
+        raise ScoreInputError(
+            f"{labels} is not a judge label file (see schemas/judge-labels.schema.json):\n{exc}"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+
+
+def consistency(reviews: list[Path], *, case: str, k: int, severity: str) -> dict:
+    """pass@k and pass^k for a case's risks over repeated review files."""
+    from pydantic import ValidationError
+
+    from contract_eval.api import load_case, load_review
+    from contract_eval.consistency import measure_consistency
+
+    runs = []
+    try:
+        target = load_case(case)
+        for path in reviews:
+            try:
+                review, digest = load_review(path)
+            except ValidationError as exc:
+                raise ScoreInputError(
+                    f"{path} is not a plain review JSON (see schemas/review-output.schema.json):\n{exc}"
+                ) from exc
+            runs.append((digest, review))
+        return measure_consistency(target, runs, k=k, severity=severity)
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+
+
 def score_exit_code(decision: str, fail_on: str = "reject") -> int:
     """1 when the decision fails the gate: REJECT always, human review on request."""
     failing = {"REJECT"} if fail_on == "reject" else {"REJECT", "HUMAN_REVIEW_REQUIRED"}
@@ -565,6 +677,67 @@ def build_parser() -> argparse.ArgumentParser:
         help="lowest decision that exits 1 (default: reject)",
     )
 
+    rl = sub.add_parser(
+        "redline",
+        help="score a review's redlines against a bundled case's gold redlines",
+        description=(
+            "Score redline JSON (schemas/redline-review.schema.json) against the case's gold "
+            "redlines: risk closed, edit footprint, defined terms, obligation words, collateral "
+            "edits. Exit status: 0 no open risk, 1 RISK_OPEN (or NEEDS_EDIT with --fail-on "
+            "needs-edit), 2 unreadable input."
+        ),
+    )
+    rl.add_argument("redlines", type=Path, help="redline JSON: one revised clause per edit")
+    rl.add_argument("--case", required=True, help="bundled case with gold redlines")
+    rl.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
+    rl.add_argument("--out", default=None, type=Path, help="also write redline-<case>.md and .json here")
+    rl.add_argument(
+        "--fail-on", default="risk-open", choices=["risk-open", "needs-edit"],
+        help="lowest decision that exits 1 (default: risk-open)",
+    )
+
+    qc = sub.add_parser(
+        "quote-check",
+        help="list the exceptions and conditions a review's quotations stop short of",
+        description=(
+            "Diagnostic: for each grounded quotation, report any exception or condition in the "
+            "same sentence, or opening the next one, that the quotation leaves out. It never "
+            "changes the release decision."
+        ),
+    )
+    qc.add_argument("review", type=Path, help="review JSON produced by the tool under test")
+    qc.add_argument("--case", required=True, help=f"bundled case: {', '.join(ALL_CASES)}")
+    qc.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
+
+    jc = sub.add_parser(
+        "judge-check",
+        help="measure your own pass/fail judge against human labels",
+        description=(
+            "Compare a pass/fail judge with human labels (schemas/judge-labels.schema.json): TPR, "
+            "TNR, Cohen's kappa and, with --observed, a pass rate corrected for the judge's errors. "
+            "Exit status: 0 CALIBRATED, 1 NOT_CALIBRATED, 2 unreadable input."
+        ),
+    )
+    jc.add_argument("labels", type=Path, help="label JSON: one human and one judge verdict per output")
+    jc.add_argument("--observed", default=None, metavar="PASSES/TOTAL",
+                    help="the judge's verdicts on unlabelled outputs, such as 720/1000")
+    jc.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
+
+    cs = sub.add_parser(
+        "consistency",
+        help="compare repeated reviews of one contract: pass@k and pass^k per risk",
+        description=(
+            "Diagnostic: how often repeated reviews of one bundled contract find each expected risk "
+            "at the right severity. It never changes the release decision."
+        ),
+    )
+    cs.add_argument("reviews", type=Path, nargs="+", help="review JSON files, one per run")
+    cs.add_argument("--case", required=True, help=f"bundled case: {', '.join(ALL_CASES)}")
+    cs.add_argument("-k", type=int, default=3, help="runs that must succeed together (default: 3)")
+    cs.add_argument("--severity", default="high", choices=["high", "medium", "low", "all"],
+                    help="which expected risks to measure (default: high)")
+    cs.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
+
     dev = sub.add_parser(
         "dev",
         help="maintainer commands: verification, reference evidence, obligations, matters",
@@ -740,6 +913,59 @@ def main(argv: list[str] | None = None) -> None:
         code = score_exit_code(result["decision"], args.fail_on)
         if code:
             sys.exit(code)
+
+    elif args.cmd == "redline":
+        from contract_eval.redline import render_redline
+
+        try:
+            result = redline(args.redlines, case=args.case)
+        except ScoreInputError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        markdown = render_redline(result)
+        encoded_result = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+        if args.out:
+            args.out.mkdir(parents=True, exist_ok=True)
+            for suffix, text in (("md", markdown), ("json", encoded_result)):
+                path = args.out / f"redline-{result['case']}.{suffix}"
+                path.write_text(text, encoding="utf-8")
+                print(f"wrote {path}", file=sys.stderr)
+        print(markdown if args.format == "markdown" else encoded_result, end="")
+        code = redline_exit_code(result["decision"], args.fail_on)
+        if code:
+            sys.exit(code)
+    elif args.cmd == "quote-check":
+        try:
+            items = quote_check(args.review, case=args.case)
+        except ScoreInputError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        if args.format == "json":
+            print(json.dumps(items, indent=2, ensure_ascii=False))
+        else:
+            print(render_quote_check(args.case, items), end="")
+
+    elif args.cmd == "judge-check":
+        from contract_eval.judge_calibration import render_calibration
+
+        try:
+            result = judge_check(args.labels, observed=args.observed)
+        except ScoreInputError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        print(json.dumps(result, indent=2, ensure_ascii=False) if args.format == "json" else render_calibration(result))
+        if result["decision"] != "CALIBRATED":
+            sys.exit(1)
+
+    elif args.cmd == "consistency":
+        from contract_eval.consistency import render_consistency
+
+        try:
+            result = consistency(args.reviews, case=args.case, k=args.k, severity=args.severity)
+        except ScoreInputError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            sys.exit(2)
+        print(json.dumps(result, indent=2, ensure_ascii=False) if args.format == "json" else render_consistency(result))
 
 
 if __name__ == "__main__":

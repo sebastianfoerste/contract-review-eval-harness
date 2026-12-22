@@ -1,0 +1,29 @@
+{
+  "_comment": "Example redlines that tidy wording but leave two risks open: the perpetual term stays, and the consent condition on compelled disclosure stays. Synthetic.",
+  "redlines": [
+    {
+      "clause_type": "definition",
+      "revised": "Confidential Information means any and all information disclosed by either party to the other, whether oral, written, or electronic, whether or not marked as confidential, but excludes information that is or becomes public other than through a breach of this Agreement, was lawfully known to the Receiving Party before disclosure, or is independently developed by the Receiving Party."
+    },
+    {
+      "clause_type": "term",
+      "revised": "This Agreement and the confidentiality obligations set out in it shall remain in effect in perpetuity."
+    },
+    {
+      "clause_type": "permitted_disclosure",
+      "revised": "The Receiving Party may disclose Confidential Information where disclosure is required by law, court order, or a competent regulatory authority, provided that the Receiving Party first obtains the prior written consent of the Disclosing Party, which shall not be unreasonably withheld."
+    },
+    {
+      "clause_type": "residual_knowledge",
+      "revised": "Information retained in the unaided memory of the Receiving Party's personnel remains Confidential Information and may not be used for the benefit of any third party."
+    },
+    {
+      "clause_type": "assignment",
+      "revised": "The Receiving Party may assign this Agreement, in whole or in part, only with the prior written consent of the Disclosing Party."
+    },
+    {
+      "clause_type": "notices",
+      "revised": "Notices under this Agreement are effective on receipt by email at the address stated in the signature block."
+    }
+  ]
+}

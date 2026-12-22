@@ -16,7 +16,9 @@ from pathlib import Path
 from contract_eval.api import canonical_clause, load_case
 from contract_eval.cli import ScoreInputError, score
 from contract_eval.models import ReviewOutput
-from contract_eval.release_certificate import REQUIREMENTS
+from contract_eval.quote_context import omitted_qualifiers
+from contract_eval.redline import RedlineReview, has_gold_redlines, load_gold_redlines, render_redline, score_redlines
+from contract_eval.release_certificate import POLICY_ID, REQUIREMENTS, V2_REQUIREMENTS, case_decision
 from contract_eval.scorecard import _decision_note, render_score
 from contract_eval.scorer import (
     MIN_QUOTE_WORDS,
@@ -147,6 +149,21 @@ def findings(review: ReviewOutput, case, result: dict) -> list[dict]:
             "Risk", "risk_flag_without_evidence", raw_span(source, anchor) if anchor else None,
         ))
 
+    where = {
+        "after": "a {kind} later in the same sentence",
+        "before": "a {kind} earlier in the same sentence",
+        "next": "a {kind} that opens the next sentence",
+    }
+    for item in omitted_qualifiers(source, review.citations):
+        rows.append(_finding(
+            "citation", "note", f"“{item.quote}”",
+            [f"The quotation leaves out “{item.marker}”, " + where[item.position].format(kind=item.kind) + ".",
+             f"Context: {item.excerpt}",
+             "A real quotation can still hide the exception that decides the point. Read the clause again. "
+             "This is a diagnostic; it does not change the decision."],
+            f"Citation {item.citation_index} · {item.clause_type}", "quote_omits_qualifier", raw_span(source, item.quote),
+        ))
+
     for clause_type in scores["span_uncovered_clauses"]:
         anchor = expected.clause_anchors.get(clause_type)
         rows.append(_finding(
@@ -155,6 +172,33 @@ def findings(review: ReviewOutput, case, result: dict) -> list[dict]:
             "Span coverage", "span_uncovered", raw_span(source, anchor) if anchor else None,
         ))
     return rows
+
+
+def policy_comparison(result: dict) -> list[dict]:
+    """The same scores decided under policy v2 and under the current policy, for the page."""
+    rows = []
+    for label, requirements in (("v2", V2_REQUIREMENTS), (POLICY_ID.rsplit("-policy.", 1)[-1], REQUIREMENTS)):
+        decision, blockers, review_items = case_decision(result["scores"], requirements)
+        rows.append({"policy": label, "decision": decision, "blockers": blockers, "review_items": review_items})
+    return rows
+
+
+def redline_text(redline_json: str, case: str) -> str:
+    """Score redline JSON against the case's gold redlines; returns JSON with result and markdown."""
+    from pydantic import ValidationError
+
+    try:
+        if not has_gold_redlines(case):
+            return json.dumps({"error": f"No gold redlines exist for the {case} contract yet."})
+        loaded = load_case(case)
+        edits = RedlineReview.model_validate_json(redline_json)
+        result = score_redlines(loaded.source_text, loaded.expected.clause_anchors, load_gold_redlines(case), edits)
+        return json.dumps({"result": result, "markdown": render_redline(result)})
+    except ValidationError:
+        return json.dumps({"error": 'The redlines must be a JSON object with a "redlines" list of '
+                                    '{"clause_type": ..., "revised": ...} entries.'})
+    except ValueError as exc:
+        return json.dumps({"error": str(exc)})
 
 
 def score_text(review_text: str, case: str, alias_mode: str = "on", name: str = "") -> str:
@@ -178,6 +222,7 @@ def score_text(review_text: str, case: str, alias_mode: str = "on", name: str = 
             "note": _decision_note(result),
             "findings": findings(review, loaded, result),
             "requirements": REQUIREMENT_TEXT,
+            "policies": policy_comparison(result),
         })
     except ScoreInputError as exc:
         # Written for the user; tracebacks never leave the worker.
