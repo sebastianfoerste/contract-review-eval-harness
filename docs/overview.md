@@ -61,7 +61,7 @@ The same stub reaches 0.95 to 0.96 clause F1 on all three bundled contracts, aga
 - Citation grounding as an exact span of the normalised source; unsupported or fabricated citations.
 - Adversarial minimal-pair changes: critical false reassurance, required abstention, instruction injection, semantic invariance, repeated-run consistency.
 - Input drift and suite-level release eligibility (`PILOT_ELIGIBLE`, `HUMAN_REVIEW_REQUIRED`, `REJECT`).
-- Redline edits against gold redlines (draft, NDA only), and quotations that stop before an exception. See [redlines and quote context](redlines-and-quote-context.md).
+- Redline edits against gold redlines (NDA only), and quotations that stop before an exception. See [redlines and quote context](redlines-and-quote-context.md).
 - Your own pass/fail judge against human labels, and repeated runs against each other. See [judge calibration and consistency](judge-calibration-and-consistency.md).
 - Matter review: several documents read for one client, scored on conflicts between them, the position to take on each term, and the questions the file cannot answer. It runs from a checkout, and the first matter's answers are drafts. See [matter evaluation](MATTER_EVALUATION.md).
 
