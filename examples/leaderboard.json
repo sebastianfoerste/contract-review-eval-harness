@@ -23,6 +23,25 @@
       },
       "cost_usd": null,
       "latency_ms": null,
+      "attempts": {
+        "run_ids": [
+          "legacy-2026-09-01"
+        ],
+        "attempted": 3,
+        "completed": 3,
+        "incomplete": false,
+        "imported": 3,
+        "by_state": {
+          "started": 0,
+          "configuration_error": 0,
+          "provider_error": 0,
+          "received": 0,
+          "truncated": 0,
+          "parse_error": 0,
+          "interrupted": 0,
+          "completed": 3
+        }
+      },
       "verdict": "HUMAN_REVIEW_REQUIRED",
       "per_case": [
         {
@@ -129,6 +148,7 @@
       },
       "cost_usd": null,
       "latency_ms": null,
+      "attempts": null,
       "verdict": "REJECT",
       "per_case": [
         {
@@ -214,5 +234,33 @@
       ]
     }
   ],
-  "leaderboard_sha256": "3067a0c38e07900b57c19af649e578da53f3fe68cfadbc879d9abd14f44bd8dc"
+  "capture_runs": [
+    {
+      "run_id": "legacy-2026-09-01",
+      "adapters": [
+        "live"
+      ],
+      "dates": [
+        "2026-09-01"
+      ],
+      "rows": [
+        "claude-opus-5"
+      ],
+      "attempted": 3,
+      "completed": 3,
+      "incomplete": false,
+      "imported": 3,
+      "by_state": {
+        "started": 0,
+        "configuration_error": 0,
+        "provider_error": 0,
+        "received": 0,
+        "truncated": 0,
+        "parse_error": 0,
+        "interrupted": 0,
+        "completed": 3
+      }
+    }
+  ],
+  "leaderboard_sha256": "059204f54e8e8ea47cabd198ad9094399586a1d002268e0287229e8115be7917"
 }

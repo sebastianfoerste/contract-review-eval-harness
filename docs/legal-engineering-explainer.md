@@ -176,6 +176,7 @@ Risk identification and severity are scored separately, so a wrong severity is n
 - Risk recall: of 6 gold risks, 5 were flagged = **0.83**. `notices` was missed.
 - Severity accuracy, measured only on the 5 clauses both sides flagged: `term`, `residual_knowledge` and `definition` match; `permitted_disclosure` (medium for gold high) and `assignment` (low for gold high) do not. 3 of 5 = **0.60**.
 - The JSON output also carries a severity confusion count, for example `high->low: 1`.
+- Severity under-calls and over-calls split the mismatches by direction: both NDA mismatches rate a gold `high` lower, so the stub has **2** under-calls and **0** over-calls. The two rows are unweighted counts read from the confusion count and decide nothing.
 
 A review that flags everything gets perfect recall and poor precision. That is the design answer to the criticism that some legal AI evaluations do not penalise false positives.
 

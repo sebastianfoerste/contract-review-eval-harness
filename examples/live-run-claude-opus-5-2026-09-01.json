@@ -10,6 +10,25 @@
     "Imported from preserved raw output; provider request id, stop reason and token usage were never recorded and are null.",
     "Comparison-only: it measures the harness, not the model, and establishes no claim of fitness for contract review."
   ],
+  "attempts": {
+    "run_ids": [
+      "legacy-2026-09-01"
+    ],
+    "attempted": 3,
+    "completed": 3,
+    "incomplete": false,
+    "imported": 3,
+    "by_state": {
+      "started": 0,
+      "configuration_error": 0,
+      "provider_error": 0,
+      "received": 0,
+      "truncated": 0,
+      "parse_error": 0,
+      "interrupted": 0,
+      "completed": 3
+    }
+  },
   "rows": [
     {
       "case": "nda",
@@ -102,5 +121,5 @@
       "hallucination_count": 0
     }
   ],
-  "report_sha256": "898aa7afedc0456a1cee9bda710138d7e0fa3407b37739f14c936ce091fc43c6"
+  "report_sha256": "b1d1627a514f91608297dc3680c2da5383de8b96a2d2f9fe4674794ae28f9e1b"
 }

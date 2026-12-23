@@ -1,5 +1,6 @@
 """Render an evaluation scorecard as markdown."""
 
+from collections.abc import Mapping
 from typing import Any
 
 from contract_eval.scorer import CitationScore, ClauseScore
@@ -38,12 +39,43 @@ def evidence_rows(s: dict[str, Any]) -> str:
     )
 
 
+_SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2}
+
+
+def severity_direction(confusion: Mapping[str, int]) -> tuple[int, int]:
+    """(under-calls, over-calls) among the jointly identified risks.
+
+    Severity accuracy gives a risk rated too low and a risk rated too high the same
+    weight. The two counts separate them. They are read from
+    `risk_severity_confusion`, whose keys are `expected->predicted`, and they are
+    unweighted: `high->low` is one under-call, as `high->medium` is. They inform a
+    reader and enter neither the scores nor the release policy.
+    """
+    under = over = 0
+    for pair, count in confusion.items():
+        expected, predicted = (_SEVERITY_RANK[severity] for severity in pair.split("->"))
+        if predicted < expected:
+            under += count
+        elif predicted > expected:
+            over += count
+    return under, over
+
+
+def severity_direction_rows(s: dict[str, Any]) -> str:
+    under, over = severity_direction(s["risk_severity_confusion"])
+    return (
+        f"| Severity under-calls | {under} | jointly identified risks rated below the gold severity |\n"
+        f"| Severity over-calls | {over} | jointly identified risks rated above the gold severity |\n"
+    )
+
+
 def _risk_rows(s: dict[str, Any]) -> str:
     return (
         f"| Risk precision | {s['risk_precision']:.2f} | flagged clauses that the gold set treats as risks |\n"
         f"| Risk recall | {s['risk_recall']:.2f} | gold risks the review flagged |\n"
         f"| Risk F1 | {s['risk_f1']:.2f} | harmonic mean of risk precision and recall |\n"
         f"| Severity accuracy | {s['risk_severity_accuracy']:.2f} | correct severity among jointly identified risks |\n"
+        f"{severity_direction_rows(s)}"
         f"| Risk false positives | {len(s['risk_false_positives'])} | clauses flagged that the gold set does not treat as risks |\n"
         f"| Risk missed | {len(s['risk_missed'])} | gold risks the review did not flag |\n"
         f"| Duplicate / conflicting flags | {len(s['risk_duplicate_flags'])} / {len(s['risk_conflicting_flags'])} | predictions collapsing onto one clause |\n"
@@ -145,10 +177,11 @@ _DECISION_NOTES = {
     ),
 }
 
-_NOT_CHECKED = (
-    "\n- Not checked: `risk.evidence`. The answer set has no `clause_anchors`, so nothing "
+NOT_CHECKED_REASON = (
+    "The answer set has no `clause_anchors`, so nothing "
     "shows whether the review quoted from the clauses it flagged."
 )
+_NOT_CHECKED = f"\n- Not checked: `risk.evidence`. {NOT_CHECKED_REASON}"
 
 
 def _decision_note(result: dict[str, Any]) -> str:

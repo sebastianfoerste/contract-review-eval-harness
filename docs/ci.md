@@ -62,6 +62,33 @@ uvx --from git+https://github.com/sebastianfoerste/contract-review-eval-harness 
 Append the printed scorecard to `$GITHUB_STEP_SUMMARY`, or keep `results/` as an
 artifact.
 
+### JUnit XML
+
+For a CI system that reads JUnit XML test reports, print the release policy as one:
+
+```bash
+uvx --from git+https://github.com/sebastianfoerste/contract-review-eval-harness \
+  contract-eval score reviews/nda.json --case nda --format junit > contract-eval.xml
+```
+
+The review is one test suite and each requirement in the
+[release policy](metrics.md#release-policy) is one test case. An unmet requirement is a
+failure: its `type` is `blocker` or `review_item`, its `message` is the failure code, and
+its text gives the measured value and the condition. The suite's properties hold the case,
+the policy, the decision, the alias mode, `comparison_only` and the `result_sha256` of the
+JSON result for the same review. If your answer set has no `clause_anchors`,
+`risk.evidence` cannot be checked and its test case is skipped.
+
+- The exit status is the same as for the other formats. Under the default
+  `--fail-on reject`, a review with review items and no blocker exits 0 while its report
+  lists those items as failures; `--fail-on human-review` makes the two agree.
+- A review that cannot be read exits 2 and prints no report.
+- The suite is named after the review path you pass. Use a relative path if the report
+  should not show a directory of the build machine.
+- With `--out DIR`, `--format junit` also writes `DIR/score-<case>.xml`. Two reviews of the
+  same case overwrite each other's files there, so give each its own directory.
+- The GitHub Action does not write this report.
+
 ## 3. pytest
 
 Installing the package registers a pytest plugin, so a reviewer's own test suite can

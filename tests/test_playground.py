@@ -255,3 +255,14 @@ def test_the_page_offers_every_example_the_samples_carry():
         assert f'<option value="{name}">' in page
     for name in SAMPLES["cases"]["nda"]["redlines"]["examples"]:
         assert f'<option value="{name}">' in page
+
+
+@pytest.mark.parametrize("case", ALL_CASES)
+def test_the_page_gets_the_severity_direction_counts_the_scorecard_prints(case):
+    payload = _score(SAMPLES["cases"][case]["reviews"]["stub"], case)
+    counts = payload["severity_direction"]
+    assert counts["under_calls"] > 0, "every stub under-rates a risk"
+    assert f"| Severity under-calls | {counts['under_calls']} |" in payload["markdown"]
+    assert f"| Severity over-calls | {counts['over_calls']} |" in payload["markdown"]
+    app = (ROOT / "playground" / "app.mjs").read_text(encoding="utf-8")
+    assert "String(direction.under_calls)" in app and "String(direction.over_calls)" in app

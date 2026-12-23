@@ -19,7 +19,7 @@ from contract_eval.models import ReviewOutput
 from contract_eval.quote_context import omitted_qualifiers
 from contract_eval.redline import RedlineReview, has_gold_redlines, load_gold_redlines, render_redline, score_redlines
 from contract_eval.release_certificate import POLICY_ID, REQUIREMENTS, V2_REQUIREMENTS, case_decision
-from contract_eval.scorecard import _decision_note, render_score
+from contract_eval.scorecard import _decision_note, render_score, severity_direction
 from contract_eval.scorer import (
     MIN_QUOTE_WORDS,
     build_normalized_index,
@@ -214,12 +214,15 @@ def score_text(review_text: str, case: str, alias_mode: str = "on", name: str = 
         result = score(Path(file_name), case=case, alias_mode=alias_mode)
         loaded = load_case(case)
         review = ReviewOutput.model_validate_json(review_text)
+        under_calls, over_calls = severity_direction(result["scores"]["risk_severity_confusion"])
         return json.dumps({
             "result": result,
             # The bytes `contract-eval score --out` writes; JavaScript would print 1.0 as 1.
             "result_json": json.dumps(result, indent=2, ensure_ascii=False) + "\n",
             "markdown": render_score(result),
             "note": _decision_note(result),
+            # Two scorecard rows that `scores` does not hold; the page prints these counts.
+            "severity_direction": {"under_calls": under_calls, "over_calls": over_calls},
             "findings": findings(review, loaded, result),
             "requirements": REQUIREMENT_TEXT,
             "policies": policy_comparison(result),
