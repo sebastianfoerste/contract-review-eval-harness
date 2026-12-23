@@ -15,6 +15,8 @@ Adapter output for the `nda` case, scored against `expected/nda.json`.
 | Risk recall | 0.83 | gold risks the review flagged |
 | Risk F1 | 0.83 | harmonic mean of risk precision and recall |
 | Severity accuracy | 0.60 | correct severity among jointly identified risks |
+| Severity under-calls | 2 | jointly identified risks rated below the gold severity |
+| Severity over-calls | 0 | jointly identified risks rated above the gold severity |
 | Risk false positives | 1 | clauses flagged that the gold set does not treat as risks |
 | Risk missed | 1 | gold risks the review did not flag |
 | Duplicate / conflicting flags | 0 / 0 | predictions collapsing onto one clause |

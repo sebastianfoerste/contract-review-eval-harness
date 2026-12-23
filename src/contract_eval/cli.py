@@ -25,7 +25,7 @@ from contract_eval.api import (  # noqa: F401
 from contract_eval.cases import ALL_CASES
 from contract_eval.models import ExpectedAnswer, ReviewOutput  # noqa: F401
 from contract_eval.provenance import run_provenance, scorer_version, write_provenance
-from contract_eval.scorecard import evidence_rows, render
+from contract_eval.scorecard import evidence_rows, render, severity_direction_rows
 from contract_eval.release_certificate import (
     build_release_certificate,
     load_certificate,
@@ -71,6 +71,7 @@ def render_multi(scores: dict) -> str:
             f"| Risk recall | {s['risk_recall']:.2f} | gold risks the review flagged |\n"
             f"| Risk F1 | {s['risk_f1']:.2f} | harmonic mean of risk precision and recall |\n"
             f"| Severity accuracy | {s['risk_severity_accuracy']:.2f} | correct severity among jointly identified risks |\n"
+            f"{severity_direction_rows(s)}"
             f"| Risk false positives | {len(s['risk_false_positives'])} | clauses flagged that the gold set does not treat as risks |\n"
             f"| Risk missed | {len(s['risk_missed'])} | gold risks the review did not flag |\n"
             f"| Duplicate / conflicting flags | {len(s['risk_duplicate_flags'])} / {len(s['risk_conflicting_flags'])} | predictions collapsing onto one clause |\n"
@@ -670,8 +671,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--aliases", default="on", choices=["on", "off"],
         help="apply the answer set's declared clause synonyms (default: on)",
     )
-    sc.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")
-    sc.add_argument("--out", default=None, type=Path, help="also write score-<case>.md and .json here")
+    sc.add_argument(
+        "--format", default="markdown", choices=["markdown", "json", "junit"],
+        help="what to print: the scorecard, the sealed JSON result, or the release policy's "
+             "requirements as a JUnit XML report",
+    )
+    sc.add_argument(
+        "--out", default=None, type=Path,
+        help="also write score-<case>.md and .json here, and .xml with --format junit",
+    )
     sc.add_argument(
         "--fail-on", default="reject", choices=["reject", "human-review"],
         help="lowest decision that exits 1 (default: reject)",
@@ -883,6 +891,7 @@ def main(argv: list[str] | None = None) -> None:
         if verification["status"] != "VALID":
             sys.exit(1)
     elif args.cmd == "score":
+        from contract_eval.junit import render_junit
         from contract_eval.scorecard import render_score
 
         own = args.contract is not None or args.gold is not None
@@ -901,15 +910,21 @@ def main(argv: list[str] | None = None) -> None:
         except ScoreInputError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             sys.exit(2)
-        markdown = render_score(result)
-        encoded_result = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+        rendered = {
+            "markdown": render_score(result),
+            "json": json.dumps(result, indent=2, ensure_ascii=False) + "\n",
+        }
+        suffixes = {"markdown": "md", "json": "json"}
+        if args.format == "junit":
+            rendered["junit"] = render_junit(result)
+            suffixes["junit"] = "xml"
         if args.out:
             args.out.mkdir(parents=True, exist_ok=True)
-            for suffix, text in (("md", markdown), ("json", encoded_result)):
-                path = args.out / f"score-{result['case']}.{suffix}"
+            for name, text in rendered.items():
+                path = args.out / f"score-{result['case']}.{suffixes[name]}"
                 path.write_text(text, encoding="utf-8")
                 print(f"wrote {path}", file=sys.stderr)
-        print(markdown if args.format == "markdown" else encoded_result, end="")
+        print(rendered[args.format], end="")
         code = score_exit_code(result["decision"], args.fail_on)
         if code:
             sys.exit(code)

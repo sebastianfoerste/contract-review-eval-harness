@@ -80,8 +80,8 @@ also keeps them out of model training data.
 | Option | Effect |
 |---|---|
 | `--aliases on\|off` | apply the answer set's declared clause synonyms (default `on`, as the release policy does) |
-| `--format markdown\|json` | print the scorecard, or the sealed JSON result with its `result_sha256` |
-| `--out DIR` | also write `score-<case>.md` and `score-<case>.json` to `DIR` |
+| `--format markdown\|json\|junit` | print the scorecard, the sealed JSON result with its `result_sha256`, or a [JUnit XML report](ci.md#junit-xml) with one test case per requirement of the release policy |
+| `--out DIR` | also write `score-<case>.md` and `score-<case>.json` to `DIR`, and `score-<case>.xml` with `--format junit` |
 | `--fail-on reject\|human-review` | the lowest decision that exits 1 (default `reject`) |
 
 | Exit status | Meaning |

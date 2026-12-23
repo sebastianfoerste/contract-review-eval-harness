@@ -50,6 +50,8 @@ baseline release-certificate rejection.
 | Risk recall | 0.83 | gold risks the review flagged |
 | Risk F1 | 0.83 | harmonic mean of risk precision and recall |
 | Severity accuracy | 0.60 | correct severity among jointly identified risks |
+| Severity under-calls | 2 | jointly identified risks rated below the gold severity |
+| Severity over-calls | 0 | jointly identified risks rated above the gold severity |
 | Risk false positives | 1 | clauses flagged that the gold set does not treat as risks |
 | Risk missed | 1 | gold risks the review did not flag |
 | Duplicate / conflicting flags | 0 / 0 | predictions collapsing onto one clause |
@@ -106,7 +108,8 @@ fails on `policy_mismatch` too.
 - Clause precision and recall.
 - Clause coverage by source span, independent of the review's own vocabulary.
 - Risk identification precision, recall and F1, so over-flagging is penalised.
-- Severity accuracy on identified risks, with a severity confusion count.
+- Severity accuracy on identified risks, with a severity confusion count and the number of
+  risks rated below and above the gold severity.
 - Duplicate and self-contradicting risk flags.
 - Citation grounding as an exact span of the normalised source.
 - Unsupported or fabricated citations.

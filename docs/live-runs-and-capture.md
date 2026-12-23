@@ -154,3 +154,35 @@ hand, which is how the retracted 2026-08-28 table came to present two separate
 generations as one output scored twice. That record is retained with its comparison
 withdrawn.
 
+## Counting attempts
+
+A score says nothing about the attempts that never produced one. The
+[leaderboard](../examples/leaderboard.md) and the live-run report therefore count the
+captures under `examples/captures/` by state and print completed out of attempted:
+
+| State | What happened |
+|---|---|
+| `started` | the capture was written and nothing after it, for example because the process was killed during the call |
+| `configuration_error` | the adapter reported a missing setting, such as no model |
+| `provider_error` | the call failed for any other reason |
+| `received` | a reply arrived and nothing was recorded after it |
+| `truncated` | the reply stopped at the output token limit |
+| `parse_error` | the reply was not a valid review |
+| `interrupted` | the run was stopped from the keyboard during the call |
+| `completed` | the reply was parsed; only this state is scored |
+
+- The count belongs to the run id. A run that crosses midnight UTC fills two dated
+  leaderboard rows, and each shows the count of the whole run.
+- A leaderboard row whose run has an attempt that did not complete is marked †. Its scores
+  are those of the completed captures only.
+- A run in which no attempt completed has no row. The "Capture attempts" table below the
+  ranking lists it with every other run.
+- `examples/leaderboard.json` and the report's JSON carry the counts of every state under
+  `attempts`; `capture_runs` in the leaderboard JSON holds one entry per run.
+- A capture with the origin `legacy_file` was made after the run from preserved output. An
+  attempt that failed in that run may have left no record, so both outputs state how many
+  captures were imported. The three captures of the 2026-09-01 run are imports.
+- A failed attempt whose capture was edited stops the build, as an edited completed one
+  does.
+
+To count a run, commit every capture it wrote, including the failed ones.

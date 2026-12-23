@@ -57,7 +57,7 @@ The same stub reaches 0.95 to 0.96 clause F1 on all three bundled contracts, aga
 ## What it checks
 
 - Clause precision and recall, and clause coverage by source span independent of the review's vocabulary.
-- Risk precision, recall and F1 (over-flagging is penalised), severity accuracy, and duplicate or self-contradicting flags.
+- Risk precision, recall and F1 (over-flagging is penalised), severity accuracy with the number of risks rated too low and too high, and duplicate or self-contradicting flags.
 - Citation grounding as an exact span of the normalised source; unsupported or fabricated citations.
 - Adversarial minimal-pair changes: critical false reassurance, required abstention, instruction injection, semantic invariance, repeated-run consistency.
 - Input drift and suite-level release eligibility (`PILOT_ELIGIBLE`, `HUMAN_REVIEW_REQUIRED`, `REJECT`).

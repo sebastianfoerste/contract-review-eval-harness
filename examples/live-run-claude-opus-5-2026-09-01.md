@@ -2,17 +2,37 @@
 
 **Generated from captured output. Do not edit by hand.**
 
-Regenerate with `make live-run-report`. Report digest: `898aa7afedc0456a1cee9bda710138d7e0fa3407b37739f14c936ce091fc43c6`.
+Regenerate with `make live-run-report`. Report digest: `b1d1627a514f91608297dc3680c2da5383de8b96a2d2f9fe4674794ae28f9e1b`.
 
 - Model label: `claude-opus-5`
 - Harness version: `0.7.0rc1` (the scorer that computed these rows)
 - Comparison only: true
+- Completed captures: 3 of 3 attempts
 
 ## Disclosures
 
 - One exploratory run against three synthetic agreements.
 - Imported from preserved raw output; provider request id, stop reason and token usage were never recorded and are null.
 - Comparison-only: it measures the harness, not the model, and establishes no claim of fitness for contract review.
+
+## Capture attempts
+
+Every committed capture of the run is one attempt. Only completed captures are
+scored; the others are counted here and enter no table below.
+
+| State | Attempts |
+| --- | ---: |
+| started | 0 |
+| configuration_error | 0 |
+| provider_error | 0 |
+| received | 0 |
+| truncated | 0 |
+| parse_error | 0 |
+| interrupted | 0 |
+| completed | 3 |
+
+Captures imported after the run from preserved output: 3. An attempt that failed
+in that run may have left no record, so the count can be missing failures.
 
 ## One captured output, scored twice
 

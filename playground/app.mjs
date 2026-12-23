@@ -344,6 +344,7 @@ input.addEventListener("keydown", event => {
 const ratio = value => value.toFixed(2);
 
 function scoreRows(s) {
+  const direction = scored.severity_direction;
   return [
     ["Clause precision", ratio(s.clause_precision), "predicted clause types that were expected"],
     ["Clause recall", ratio(s.clause_recall), "expected clause types that were found"],
@@ -352,6 +353,8 @@ function scoreRows(s) {
     ["Risk recall", ratio(s.risk_recall), "answer-set risks the review flagged"],
     ["Risk F1", ratio(s.risk_f1), "harmonic mean of risk precision and recall"],
     ["Severity accuracy", ratio(s.risk_severity_accuracy), "correct severity among jointly identified risks"],
+    ["Severity under-calls", String(direction.under_calls), "jointly identified risks rated below the answer set's severity"],
+    ["Severity over-calls", String(direction.over_calls), "jointly identified risks rated above the answer set's severity"],
     ["Risk false positives", String(s.risk_false_positives.length), "clauses flagged that the answer set does not treat as risks"],
     ["Risk missed", String(s.risk_missed.length), "answer-set risks the review did not flag"],
     ["Duplicate / conflicting flags", `${s.risk_duplicate_flags.length} / ${s.risk_conflicting_flags.length}`, "predictions collapsing onto one clause"],

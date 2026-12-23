@@ -4,13 +4,14 @@ This page defines every row of the scorecard: what it measures, the exact formul
 denominator, the edge cases, and whether it can change a release decision. The
 definitions follow the code in `src/contract_eval/scorer.py`,
 `src/contract_eval/api.py` (`score_review`, `canonicalise_risk_flags`,
-`regression_violations`) and `src/contract_eval/release_certificate.py`
-(`REQUIREMENTS`, `case_decision`). If this page and the code disagree, the code is right
-and this page is a bug.
+`regression_violations`), `src/contract_eval/scorecard.py` (`severity_direction`) and
+`src/contract_eval/release_certificate.py` (`REQUIREMENTS`, `case_decision`). If this
+page and the code disagree, the code is right and this page is a bug.
 
-Every row is computed by `score_review(source_text, expected, output, alias_mode="on")`.
-It is pure: no file access, no network, no model call. The same input always gives the
-same scores.
+Every row is computed by `score_review(source_text, expected, output, alias_mode="on")`,
+except severity under-calls and severity over-calls, which the scorecard derives from the
+`risk_severity_confusion` that `score_review` returns. Both functions are pure: no file
+access, no network, no model call. The same input always gives the same scores.
 
 ## Inputs and shared rules
 
@@ -163,6 +164,38 @@ clauses both sides flagged, so a wrong severity stays separate from a missed ris
   severity pairs over the jointly identified risks.
 - Release policy: requirement `risk.severity`, value must be at least 1.0. Below that,
   review item `risk_severity_mismatch`, so `HUMAN_REVIEW_REQUIRED`.
+
+## Severity under-calls
+
+The jointly identified risks the review rates below the gold severity, with severities
+ordered `low`, `medium`, `high`. Severity accuracy counts a risk rated too low and a risk
+rated too high alike; this row and the next one separate them.
+
+- Formula: the sum of the `risk_severity_confusion` counts whose predicted severity ranks
+  below the expected one: `medium->low`, `high->medium` and `high->low`.
+- Denominator: none; it is a count, and it is unweighted. A gold `high` rated `low` counts
+  once, as a gold `high` rated `medium` does.
+- Edge cases: no jointly identified risk gives 0, so read a 0 together with risk recall. A
+  gold risk the review did not flag is a missed risk and is not counted here. When a
+  clause is flagged more than once, the first flag's severity is the one compared.
+- The scorecard prints the count. The JSON output does not carry it; it carries the
+  `risk_severity_confusion` counts the row is summed from.
+- Release policy: diagnostic only. Any severity mismatch already raises
+  `risk_severity_mismatch` through severity accuracy.
+
+## Severity over-calls
+
+The jointly identified risks the review rates above the gold severity.
+
+- Formula: the sum of the `risk_severity_confusion` counts whose predicted severity ranks
+  above the expected one: `low->medium`, `medium->high` and `low->high`.
+- Denominator: none; it is a count, unweighted like severity under-calls.
+- Edge cases: no jointly identified risk gives 0. A flag on a clause the gold set does not
+  treat as a risk is a risk false positive and is not counted here. Under-calls and
+  over-calls together are the jointly identified risks with a wrong severity.
+- As with severity under-calls, the JSON output carries only the `risk_severity_confusion`
+  counts.
+- Release policy: diagnostic only.
 
 ## Risk false positives
 
@@ -335,9 +368,10 @@ changed.
 
 A suite takes the worst case decision. Clause F1, risk F1, legacy risk-flag accuracy, the
 false-positive and missed lists, the severity confusion, span coverage and the citation
-counts are published as diagnostics and never change the decision. `PILOT_ELIGIBLE`
-means eligible for a supervised pilot; it never authorises relying on a review without a
-lawyer.
+counts are published as diagnostics and never change the decision. The severity
+under-call and over-call counts appear on the scorecard only and never change it either.
+`PILOT_ELIGIBLE` means eligible for a supervised pilot; it never authorises relying on a
+review without a lawyer.
 
 ## Demo regression gate
 

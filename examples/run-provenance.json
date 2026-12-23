@@ -1,8 +1,8 @@
 {
   "schema": "contract-review-eval.run-provenance.v1",
   "adapter": "stub",
-  "output_generated_at": "2026-10-27T20:07:51",
-  "scored_at": "2026-10-27T20:07:51",
+  "output_generated_at": "2026-12-22T14:02:05",
+  "scored_at": "2026-12-22T14:02:05",
   "scorer_version": "0.7.0rc1",
   "gold_set_sha256": {
     "nda": "ed95991a0f96b42d80a218a108feaac04904ed0fef15f6b077febd6dc31ced58"

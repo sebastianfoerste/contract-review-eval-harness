@@ -13,6 +13,9 @@ Sources, read from the checkout:
     examples/raw-output/             raw adapter output, pinned by MANIFEST.json
     examples/captures/*.json         captures; one already in the manifest joins its row
 
+Only a completed capture is scored. The others are counted, so a captured row says how
+many of its run's attempts completed, and a run in which none did is still listed.
+
 Nothing here records when it ran, so the same inputs produce the same bytes.
 """
 
@@ -29,10 +32,12 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
+from capture_attempts import count_attempts  # noqa: E402
 from contract_eval import ReviewOutput, Verdict, evaluate_review, load_case  # noqa: E402
 from contract_eval.cases import ALL_CASES  # noqa: E402
-from contract_eval.capture import canonical_sha256, read_capture  # noqa: E402
+from contract_eval.capture import CapturedReview, canonical_sha256, read_capture  # noqa: E402
 from contract_eval.release_certificate import POLICY_ID  # noqa: E402
 from contract_eval.replay import verify_capture  # noqa: E402
 
@@ -44,6 +49,7 @@ RAW_OUTPUT_DIR = "examples/raw-output"
 CAPTURE_DIR = "examples/captures"
 ALIAS_MODE = "on"
 STUB_LABEL = "stub adapter (deterministic baseline)"
+INCOMPLETE_MARK = "†"
 
 # Worst first, so a row's verdict is the first of these any of its cases reached.
 VERDICT_ORDER: tuple[Verdict, ...] = (
@@ -100,6 +106,7 @@ def _row(
     cases: list[dict[str, Any]],
     cost_usd: float | None = None,
     latency_ms: float | None = None,
+    attempts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     cases = sorted(cases, key=lambda item: item["case"])
     decisions = {item["decision"] for item in cases}
@@ -119,6 +126,9 @@ def _row(
         # zero would claim the run was free and instant.
         "cost_usd": cost_usd,
         "latency_ms": latency_ms,
+        # The whole run's attempts by capture state, or null when a case of the row has no
+        # capture and no attempt of the run is known to have failed.
+        "attempts": attempts,
         "verdict": verdict,
         "per_case": cases,
     }
@@ -163,14 +173,9 @@ def _manifest_rows(root: Path, version: str) -> tuple[list[dict[str, Any]], dict
     return [row], by_digest
 
 
-def _capture_rows(root: Path, version: str, known: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    """Rows for captures that are not already a manifest entry, one per run.
-
-    The committed captures are the manifest's outputs imported as captures. Scoring
-    them again as a second row would count one generation twice, so a capture whose
-    raw bytes match a manifest digest only adds its id to that case.
-    """
-    runs: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+def _captures(root: Path) -> list[tuple[Path, CapturedReview]]:
+    """Every committed capture, whatever its state. One that fails verification is refused."""
+    captures = []
     for path in sorted((root / CAPTURE_DIR).glob("*.json")):
         capture = read_capture(path)
         verification = verify_capture(capture, root=root)
@@ -178,18 +183,43 @@ def _capture_rows(root: Path, version: str, known: dict[str, dict[str, Any]]) ->
             raise LeaderboardError(
                 f"{path.relative_to(root).as_posix()}: " + ", ".join(verification["errors"])
             )
-        if not verification["scoreable"]:
+        captures.append((path, capture))
+    return captures
+
+
+def _capture_date(capture: CapturedReview) -> str:
+    return (capture.completed_at or capture.started_at or "")[:10]
+
+
+def _capture_rows(
+    root: Path,
+    version: str,
+    known: dict[str, dict[str, Any]],
+    captures: list[tuple[Path, CapturedReview]],
+) -> tuple[list[dict[str, Any]], set[str]]:
+    """Rows for captures that are not already a manifest entry, one per run, and the
+    run ids the manifest's outputs were captured in.
+
+    The committed captures are the manifest's outputs imported as captures. Scoring
+    them again as a second row would count one generation twice, so a capture whose
+    raw bytes match a manifest digest only adds its id to that case.
+    """
+    everything = [capture for _, capture in captures]
+    manifest_runs: set[str] = set()
+    runs: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for path, capture in captures:
+        if not capture.is_scoreable():
             continue
         digest = capture.response.raw_text_sha256 if capture.response else None
         if digest in known:
             known[digest]["origin"]["capture_ids"].append(capture.capture_id)
+            manifest_runs.add(capture.run_id)
             continue
         model = (
             (capture.request.model if capture.request else None)
             or (capture.response.returned_model if capture.response else None)
             or capture.adapter_id
         )
-        date = (capture.completed_at or capture.started_at or "")[:10] or None
         origin = {
             "path": path.relative_to(root).as_posix(),
             "capture_id": capture.capture_id,
@@ -197,17 +227,42 @@ def _capture_rows(root: Path, version: str, known: dict[str, dict[str, Any]]) ->
             "latency_seconds": capture.latency_seconds,
             "cost_usd": capture.cost.estimated_cost if capture.cost else None,
         }
-        runs.setdefault((model, date or "", capture.run_id), []).append(
+        runs.setdefault((model, _capture_date(capture), capture.run_id), []).append(
             _score_case(capture.case, capture.output, origin, root)
         )
     rows = []
-    for (model, date, _run), cases in sorted(runs.items()):
+    for (model, date, run_id), cases in sorted(runs.items()):
         cost_usd, latency_ms = _measurements(cases)
         rows.append(_row(
             tool=model, kind="captured", date=date or None, version=version, cases=cases,
             cost_usd=cost_usd, latency_ms=latency_ms,
+            # A run that crosses midnight UTC is two rows, and each shows all of it.
+            attempts=count_attempts(everything, [run_id]),
         ))
-    return rows
+    return rows, manifest_runs
+
+
+def _capture_runs(captures: list[CapturedReview], rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Every run with a committed capture, including one in which no attempt completed."""
+    scored_in: dict[str, str] = {}
+    for row in rows:
+        for case in row["per_case"]:
+            origin = case["origin"]
+            for capture_id in origin.get("capture_ids") or [origin.get("capture_id", "")]:
+                scored_in[capture_id] = row["tool"]
+    runs = []
+    for run_id in sorted({capture.run_id for capture in captures}):
+        members = [capture for capture in captures if capture.run_id == run_id]
+        counts = count_attempts(members, [run_id])
+        del counts["run_ids"]
+        runs.append({
+            "run_id": run_id,
+            "adapters": sorted({capture.adapter_id for capture in members}),
+            "dates": sorted({_capture_date(capture) for capture in members}),
+            "rows": sorted({scored_in[c.capture_id] for c in members if c.capture_id in scored_in}),
+            **counts,
+        })
+    return runs
 
 
 def _measurements(cases: list[dict[str, Any]]) -> tuple[float | None, float | None]:
@@ -238,12 +293,22 @@ def build(root: Path = ROOT) -> dict[str, Any]:
     """The leaderboard payload, computed from the sources under `root`."""
     version = harness_version(root)
     manifest_rows, known = _manifest_rows(root, version)
-    rows = [_stub_row(root, version), *manifest_rows, *_capture_rows(root, version, known)]
+    captures = _captures(root)
+    everything = [capture for _, capture in captures]
+    capture_rows, manifest_runs = _capture_rows(root, version, known, captures)
+    for row in manifest_rows:
+        # A count over some of the row's cases would look complete although the others have
+        # no record, so it is left out unless it shows an attempt that did not complete.
+        attempts = count_attempts(everything, manifest_runs)
+        if attempts["incomplete"] or all(case["origin"]["capture_ids"] for case in row["per_case"]):
+            row["attempts"] = attempts
+    rows = [_stub_row(root, version), *manifest_rows, *capture_rows]
     payload = {
         "schema": SCHEMA,
         "policy": POLICY_ID,
         "alias_mode": ALIAS_MODE,
         "rows": sorted(rows, key=_sort_key),
+        "capture_runs": _capture_runs(everything, rows),
     }
     return {**payload, "leaderboard_sha256": canonical_sha256(payload)}
 
@@ -254,6 +319,43 @@ def _fmt(value: float | int | None, digits: int = 3) -> str:
     if isinstance(value, int):
         return str(value)
     return f"{value:.{digits}f}"
+
+
+def _attempts(row: dict[str, Any]) -> str:
+    """Completed out of attempted, marked when an attempt of the run did not complete."""
+    attempts = row["attempts"]
+    if attempts is None:
+        return "n/a"
+    mark = f" {INCOMPLETE_MARK}" if attempts["incomplete"] else ""
+    return f"{attempts['completed']}/{attempts['attempted']}{mark}"
+
+
+def _cell(text: str) -> str:
+    """A recorded name as one table cell; a pipe or a line break would split it."""
+    return " ".join(text.split()).replace("|", "\\|")
+
+
+def _capture_run_lines(payload: dict[str, Any]) -> list[str]:
+    lines = ["", "## Capture attempts", ""]
+    if not payload["capture_runs"]:
+        return [*lines, "No capture is committed."]
+    lines += [
+        "Every committed capture is one attempt. A run in which no attempt completed has no",
+        "row in the ranking; the Row column then reads none. Imported captures were made after",
+        "the run from preserved output, so an attempt that failed in that run may have left no",
+        "record.",
+        "",
+        "| Run | Adapter | Date | Row | Attempted | Completed | Not completed | Imported |",
+        "|---|---|---|---|---:|---:|---|---:|",
+    ]
+    for run in payload["capture_runs"]:
+        failed = [f"{state} {n}" for state, n in run["by_state"].items() if n and state != "completed"]
+        lines.append(
+            f"| `{_cell(run['run_id'])}` | {_cell(', '.join(run['adapters']))} | {', '.join(run['dates'])} "
+            f"| {_cell(', '.join(run['rows'])) or 'none'} | {run['attempted']} | {run['completed']} "
+            f"| {', '.join(failed) or 'none'} | {run['imported']} |"
+        )
+    return lines
 
 
 def render_markdown(payload: dict[str, Any]) -> str:
@@ -270,20 +372,25 @@ def render_markdown(payload: dict[str, Any]) -> str:
         "  computed the row, the same for every row; it is not the version that produced the output.",
         "- Scores are means across a row's cases; hallucinations are summed.",
         "- Verdict is the worst case decision; per-case decisions are in `leaderboard.json`.",
+        "- Attempts is completed out of attempted captures of the row's run. Only completed",
+        f"  captures are scored. {INCOMPLETE_MARK} marks a row whose run has an attempt that did not complete.",
+        "  The count covers the whole run, even when it crosses midnight UTC and fills two",
+        "  dated rows. It reads n/a when a case of the row has no capture, unless an attempt",
+        "  of the run did not complete.",
         "- Cost is the run's total across its cases and latency the mean per case; both",
         "  read n/a unless every capture in the row records them.",
         "- Synthetic contracts only. A verdict here ranks committed outputs for comparison;",
         "  it is not a release certificate and establishes no fitness for contract review.",
         "",
-        "| Rank | Tool / model | Kind | Date | Harness | Clause F1 | Span coverage | Risk F1 "
+        "| Rank | Tool / model | Kind | Date | Harness | Attempts | Clause F1 | Span coverage | Risk F1 "
         "| Severity accuracy | Citation grounding | Hallucinations | Cost (USD) | Latency (ms) | Verdict |",
-        "|---:|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "|---:|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for rank, row in enumerate(payload["rows"], start=1):
         m = row["metrics"]
         lines.append(
             f"| {rank} | {row['tool']} | {row['kind']} | {row['date'] or 'n/a'} "
-            f"| {row['harness_version']} | {_fmt(m['clause_f1'])} | {_fmt(m['span_coverage'])} "
+            f"| {row['harness_version']} | {_attempts(row)} | {_fmt(m['clause_f1'])} | {_fmt(m['span_coverage'])} "
             f"| {_fmt(m['risk_f1'])} | {_fmt(m['risk_severity_accuracy'])} "
             f"| {_fmt(m['citation_grounding'])} | {m['hallucination_count']} "
             f"| {_fmt(row['cost_usd'], 4)} | {_fmt(row['latency_ms'], 0)} | {row['verdict']} |"
@@ -296,6 +403,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
                 f"| {row['tool']} | {row['date'] or 'n/a'} | {item['case']} | {item['decision']} "
                 f"| {len(item['blockers'])} | {len(item['review_items'])} |"
             )
+    lines += _capture_run_lines(payload)
     return "\n".join(lines) + "\n"
 
 
