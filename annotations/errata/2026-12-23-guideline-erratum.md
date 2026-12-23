@@ -1,20 +1,11 @@
-**Draft. Not approved and not sent.** Note for the owner, to be removed before sending:
-
-- The owner decides whether this goes to Annotator B, and sets the date on sending. The
-  erratum changes no file under `annotations/pack/`.
-- The owner decided on 2026-12-22 that severity is judged for the client.
-  `docs/ANNOTATION_GUIDELINE.md` and the guideline text in
-  `scripts/build_annotation_pack.py` have the corrected word. `GUIDELINE_CORRECTIONS`
-  records the exact difference from the file as sent, and
-  `tests/test_annotation_pack_guideline.py` checks that there is no other.
-- If the `offsets.py` erratum goes out as well, delete "the guideline" from its sentence
-  on what stays as sent.
-
----
+This file is the record of the correction to the annotator guideline of the pack as sent on
+2026-09-06. The owner sent it to Annotator B on 2026-12-23. It leaves the pack files under
+`annotations/pack/` untouched; `GUIDELINE_CORRECTIONS` in `scripts/build_annotation_pack.py`
+records the same correction.
 
 # Erratum to `ANNOTATOR_GUIDELINE.md` (pack `blind-annotation-2026-09-02`, sent 2026-09-06)
 
-To: Annotator B. From: the owner. Date: to be set on sending.
+To: Annotator B. From: the owner. Date: 2026-12-23.
 
 This corrects one word in the definition of `high` in the guideline as sent. The contracts
 and the templates stay exactly as sent, and nothing here assesses the agreements.
