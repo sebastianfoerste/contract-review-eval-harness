@@ -36,7 +36,7 @@ Why the footprint is relative to the gold redline: a fair limit depends on the c
 
 Why fallback clauses are scored differently: a one-sided clause, such as a residuals clause that lets the counterparty use remembered information for a competitor, is not fixed by a surgical edit. The playbook swaps in its approved clause, so the question is fidelity to that clause.
 
-**Status.** The NDA's gold redlines are a draft prepared with AI assistance and not yet reviewed by Annotator A. They sit outside `ALL_CASES`, every certificate and every release decision, and every scorecard marks them as a draft. They show how the scoring works; they are not a quality measure until an annotator has reviewed them. `redlines/examples/` holds two synthetic redline sets: `nda_heavy.json` closes every risk with heavier edits than needed (`NEEDS_EDIT`), and `nda_risk_open.json` tidies wording and leaves two risks open (`RISK_OPEN`).
+**Status.** The NDA's gold redlines were drafted with AI assistance; Annotator A reviewed and adopted them on 2026-12-23. They are one annotator's judgment on one contract, with no second review. They sit outside `ALL_CASES`, every certificate and every release decision. A gold file with status `draft` is marked as a draft on every scorecard and in the playground. `redlines/examples/` holds two synthetic redline sets: `nda_heavy.json` closes every risk with heavier edits than needed (`NEEDS_EDIT`), and `nda_risk_open.json` tidies wording and leaves two risks open (`RISK_OPEN`).
 
 **Limits.** Required phrases are a proxy for "the risk is closed": a fix in other words with the same effect fails the check until the phrase list accepts it. The diff ratio counts tokens, so it treats a moved sentence as a deletion and an insertion. The obligation-word check is a word list, not an analysis of what the new words oblige. A reviewer still reads every flagged edit.
 
@@ -56,4 +56,4 @@ It is a diagnostic. An omitted qualifier may not bear on the point the quotation
 
 - **Run the one-word demo** loads the answer key with "the" as every quotation and scores it. The decision box shows the same scores under policy v2, which made the review pilot eligible, and under the current policy, which rejects it.
 - **Hidden exception** (NDA and SaaS) quotes one clause only up to the qualifier that makes it a risk and rates it too low. The severity mismatch is a review item; the quote-context note shows why the quotation misled.
-- **Redline bench** scores redlines for the NDA against the draft gold redlines, with the gold, heavy and risk-open examples.
+- **Redline bench** scores redlines for the NDA against the gold redlines, with the gold, heavy and risk-open examples.

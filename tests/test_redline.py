@@ -199,16 +199,39 @@ def test_the_result_is_deterministic_and_hashed():
     assert len(first["result_sha256"]) == 64
 
 
-def test_the_bundled_nda_gold_redlines_are_a_draft_over_the_answer_set_risks():
+def test_the_bundled_nda_gold_redlines_are_reviewed_and_cover_the_answer_set_risks():
     gold = load_gold_redlines("nda")
     case = load_case("nda")
-    assert gold.status == "draft" and gold.case == "nda"
+    assert gold.status == "reviewed" and gold.case == "nda"
     assert set(gold.clauses) == set(case.expected.risk_flags)
     originals = clause_texts(case.source_text, case.expected.clause_anchors)
     for name, spec in gold.clauses.items():
         assert spec.rationale
         for phrase in spec.must_remove:
             assert phrase.lower() in originals[name].lower(), (name, phrase)
+
+
+def _score_nda(edits: dict[str, str]) -> dict:
+    case, gold = load_case("nda"), load_gold_redlines("nda")
+    review = {"redlines": [{"clause_type": k, "revised": v} for k, v in {**_gold_edits(gold), **edits}.items()]}
+    return score_redlines(case.source_text, case.expected.clause_anchors, gold, RedlineReview.model_validate(review))
+
+
+@pytest.mark.parametrize("relief", ["a protective order", "protective relief"])
+def test_the_compelled_disclosure_redline_accepts_either_term_for_the_relief(relief):
+    """"Protective order" is US usage; a review under German law need not use it."""
+    text = load_gold_redlines("nda").clauses["permitted_disclosure"].gold
+    assert text.endswith("in seeking protective relief.")
+    assert _score_nda({"permitted_disclosure": text.replace("protective relief", relief)})["decision"] == "SURGICAL"
+
+
+def test_a_residuals_clause_that_only_bars_use_for_third_parties_drifts():
+    """It would leave the Receiving Party free to use what its personnel remember."""
+    result = _score_nda({
+        "residual_knowledge": "Information retained in the unaided memory of the Receiving Party's personnel "
+        "remains Confidential Information and may not be used for the benefit of any third party."
+    })
+    assert result["decision"] == "NEEDS_EDIT"
 
 
 @pytest.mark.parametrize(("example", "decision"), [("heavy", "NEEDS_EDIT"), ("risk_open", "RISK_OPEN")])
@@ -223,6 +246,8 @@ def test_the_scorecard_marks_draft_gold_redlines():
     markdown = render_redline(_score(_gold_edits()))
     assert "Draft gold redlines" in markdown
     assert "**Decision: SURGICAL.**" in markdown
+    reviewed = GOLD.model_copy(update={"status": "reviewed"})
+    assert "Draft gold redlines" not in render_redline(_score(_gold_edits(), reviewed))
 
 
 def test_the_cli_scores_redlines_and_exits_by_decision(tmp_path, capsys):

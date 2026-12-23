@@ -3,7 +3,7 @@
   "redlines": [
     {
       "clause_type": "definition",
-      "revised": "Confidential Information means any and all information disclosed by either party to the other, whether oral, written, or electronic, whether or not marked as confidential, but excludes information that is or becomes public other than through a breach of this Agreement, was lawfully known to the Receiving Party before disclosure, or is independently developed by the Receiving Party."
+      "revised": "Confidential Information means any and all information disclosed by either party to the other, whether oral, written, or electronic, whether or not marked as confidential, but excludes information that is or becomes public other than through a breach of this Agreement, was lawfully known to the Receiving Party before disclosure, or is independently developed by the Receiving Party without use of Confidential Information."
     },
     {
       "clause_type": "term",
@@ -15,7 +15,7 @@
     },
     {
       "clause_type": "residual_knowledge",
-      "revised": "Information retained in the unaided memory of the Receiving Party's personnel remains Confidential Information and may not be used for the benefit of any third party."
+      "revised": "Confidential Information retained in the unaided memory of the Receiving Party's personnel remains Confidential Information and may not be used for any purpose other than the one for which it was disclosed."
     },
     {
       "clause_type": "assignment",

@@ -235,7 +235,7 @@ def test_redline_examples_reach_their_decisions():
         for name, example in examples.items()
     }
     assert decisions == {"gold": "SURGICAL", "heavy": "NEEDS_EDIT", "risk_open": "RISK_OPEN"}
-    assert SAMPLES["cases"]["nda"]["redlines"]["status"] == "draft"
+    assert SAMPLES["cases"]["nda"]["redlines"]["status"] == "reviewed"
     assert SAMPLES["cases"]["saas"]["redlines"] is None
 
 

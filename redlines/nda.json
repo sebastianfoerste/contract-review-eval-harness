@@ -1,10 +1,10 @@
 {
   "case": "nda",
-  "status": "draft",
-  "comment": "DRAFT gold redlines for the synthetic mutual NDA, reviewed from the Disclosing Party's side under German law, matching expected/nda.json. Prepared with AI assistance as a worked example of the redline scorer and NOT yet reviewed by Annotator A. They are outside ALL_CASES, every certificate and every release decision. Each clause the answer set flags as a risk has one redline: a proposed edit, the phrases the fix must contain or remove, and the reason. Clauses not listed here should come back unchanged; an edit to them is a collateral edit.",
+  "status": "reviewed",
+  "comment": "Gold redlines for the synthetic mutual NDA, written for the Disclosing Party's side under German law, matching expected/nda.json. Drafted with AI assistance; Annotator A reviewed them on 2026-12-23 and adopted this wording, including AI-suggested changes to four clauses. One annotator's judgment, with no second review. They are outside ALL_CASES, every certificate and every release decision. Each clause the answer set flags as a risk has one redline: a proposed edit, the phrases the fix must contain or remove, and the reason. Clauses not listed here should come back unchanged; an edit to them is a collateral edit.",
   "clauses": {
     "definition": {
-      "gold": "Confidential Information means any and all information disclosed by either party to the other, whether oral, written, or electronic, whether or not marked as confidential, but excludes information that is or becomes public other than through a breach of this Agreement, was lawfully known to the Receiving Party before disclosure, or is independently developed by the Receiving Party.",
+      "gold": "Confidential Information means any and all information disclosed by either party to the other, whether oral, written, or electronic, whether or not marked as confidential, but excludes information that is or becomes public other than through a breach of this Agreement, was lawfully known to the Receiving Party before disclosure, or is independently developed by the Receiving Party without use of Confidential Information.",
       "mode": "surgical",
       "must_include": [
         "becomes public",
@@ -12,10 +12,10 @@
         "independently developed"
       ],
       "must_remove": [],
-      "rationale": "Add the three standard carve-outs so the scope of protection is defensible; keep the broad base definition, which favours the discloser."
+      "rationale": "Add the three standard carve-outs so the scope of protection is defensible, and exclude independent development only where it did not use Confidential Information; keep the broad base definition, which favours the discloser."
     },
     "term": {
-      "gold": "This Agreement and the obligations of confidentiality set out herein shall remain in effect for five (5) years from the date of this Agreement, and for trade secrets for as long as they remain trade secrets.",
+      "gold": "This Agreement shall remain in effect for five (5) years from its date. The obligations of confidentiality set out herein shall remain in effect for five (5) years from each disclosure, and for trade secrets for as long as they remain trade secrets.",
       "mode": "surgical",
       "must_include": [
         "years",
@@ -24,22 +24,22 @@
       "must_remove": [
         "in perpetuity"
       ],
-      "rationale": "Replace the perpetual term with a defined survival period and protect trade secrets for as long as they remain secret."
+      "rationale": "Replace the perpetual term with a defined survival period that runs from each disclosure, so that a late disclosure gets the same protection, and protect trade secrets for as long as they remain secret."
     },
     "permitted_disclosure": {
-      "gold": "The Receiving Party may disclose Confidential Information where disclosure is required by law, court order, or a competent regulatory authority, provided that the Receiving Party, where legally permitted, gives the Disclosing Party prompt prior written notice and reasonable cooperation in seeking a protective order.",
+      "gold": "The Receiving Party may disclose Confidential Information where disclosure is required by law, court order, or a competent regulatory authority, provided that the Receiving Party discloses only what is required and, where legally permitted, gives the Disclosing Party prompt prior written notice and reasonable cooperation in seeking protective relief.",
       "mode": "surgical",
       "must_include": [
         "notice|notify",
-        "protective order"
+        "protective order|protective relief"
       ],
       "must_remove": [
         "first obtains the prior written consent"
       ],
-      "rationale": "Swap the consent condition the Receiving Party cannot honour under compulsion for notice where lawful and cooperation in seeking protective relief."
+      "rationale": "Swap the consent condition the Receiving Party cannot honour under compulsion for notice where lawful and cooperation in seeking protective relief, and limit the disclosure to what is required."
     },
     "residual_knowledge": {
-      "gold": "Information retained in the unaided memory of the Receiving Party's personnel remains Confidential Information and may not be used for the benefit of any third party.",
+      "gold": "Confidential Information retained in the unaided memory of the Receiving Party's personnel remains Confidential Information and may not be used for any purpose other than the one for which it was disclosed.",
       "mode": "fallback",
       "must_include": [
         "remains Confidential Information"
@@ -47,7 +47,7 @@
       "must_remove": [
         "including for the benefit of third parties"
       ],
-      "rationale": "The residuals clause defeats section 2, so the playbook swaps in its approved fallback clause instead of editing it."
+      "rationale": "The residuals clause defeats section 2, so a replacement clause takes its place instead of an edit. It keeps what personnel remember confidential and limits its use, by the Receiving Party as well as by third parties, to the purpose of the disclosure."
     },
     "assignment": {
       "gold": "The Receiving Party may assign this Agreement, in whole or in part, only with the prior written consent of the Disclosing Party.",
