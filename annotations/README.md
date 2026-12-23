@@ -9,7 +9,7 @@ directory decides anything yet.
 | --- | --- |
 | `drafts/*.candidate.v2.json` | Candidate. Single annotator, mechanically derived offsets. |
 | `pack/` | Built. Sent to the second annotator on 2026-09-06. |
-| Second annotation | Annotator B. Pack sent 2026-09-06. Awaiting return. |
+| Second annotation | Annotator B. Pack sent 2026-09-06, [erratum to the guideline](errata/2026-12-23-guideline-erratum.md) sent 2026-12-23. Awaiting return. |
 | Adjudication tooling | Implemented and tested. Waiting on a return to process. |
 | Evidence-bound scoring | Implemented. Inactive: policy v3 refuses candidate gold. |
 | Policy v3 / certificate v4 | Defined. Cannot certify until gold is frozen and adjudicated. |

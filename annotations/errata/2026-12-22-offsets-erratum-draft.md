@@ -16,8 +16,8 @@
 
 To: Annotator B. From: the owner. Date: to be set on sending.
 
-This corrects two points about `offsets.py` as sent. The contracts, the guideline and the
-templates stay exactly as sent, and nothing here assesses the agreements.
+This corrects two points about `offsets.py` as sent. The contracts and the templates stay
+exactly as sent, and nothing here assesses the agreements.
 
 ## What is wrong
 
