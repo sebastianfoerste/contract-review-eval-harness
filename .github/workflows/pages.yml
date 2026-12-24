@@ -43,7 +43,7 @@ jobs:
           enable-cache: true
 
       - name: Set up Python
-        run: uv python install 3.13
+        run: uv python install 3.15
 
       - name: Build the wheel the playground installs
         run: uv build --wheel --out-dir build/playground-wheel

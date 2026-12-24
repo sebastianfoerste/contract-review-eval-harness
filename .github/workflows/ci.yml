@@ -27,7 +27,7 @@ jobs:
           enable-cache: true
 
       - name: Set up Python
-        run: uv python install 3.13
+        run: uv python install 3.15
 
       - name: Reject a lockfile that is out of date with pyproject.toml
         run: uv lock --check
@@ -112,14 +112,14 @@ jobs:
         run: uv run python -m contract_eval matter-check
 
   python-compat:
-    # The job above runs every check on 3.13. This one holds the declared minimum in
-    # pyproject.toml and the current bugfix releases: the suite and the full offline
-    # pipeline on 3.11, 3.12, 3.14 and 3.15.
+    # The job above runs every check on 3.15, the version in .python-version. This one
+    # holds the declared minimum in pyproject.toml and every release in between: the
+    # suite and the full offline pipeline on 3.11, 3.12, 3.13 and 3.14.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.14", "3.15"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     env:
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
