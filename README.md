@@ -23,7 +23,7 @@ uv sync
 uv run python -m contract_eval evaluate --case nda   # writes scorecard.md
 ```
 
-Score your own tool's review JSON ([schema](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/schemas/review-output.schema.json)) against a bundled contract:
+Score your own tool's review JSON ([schema](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/schemas/review-output.schema.json), [step-by-step guide](https://github.com/sebastianfoerste/contract-review-eval-harness/blob/main/docs/score-your-own-tool.md)) against a bundled contract:
 
 ```bash
 uv run contract-eval score my-review.json --case nda   # exit 1 on REJECT
