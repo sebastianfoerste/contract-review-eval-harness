@@ -1,8 +1,8 @@
 """Fail when the committed web parity vectors differ from the current scorer output.
 
 The web app lives in a separate repository, and only the `web-sync` CI job checks it
-out. The committed vectors make a scorer change fail here, in every other job and on a
-machine without that checkout, until the file is regenerated,
+out. The committed vectors make a scorer change that moves one of them fail here and in
+the test suite, also on a machine without that checkout, until the file is regenerated,
 and that diff is the signal to re-export the web app and retest its TypeScript port.
 """
 import argparse

@@ -17,9 +17,9 @@ Output carries no build time, so the same inputs produce the same bytes.
 
 With `--wheel`, the site also carries the playground: the static page in
 `playground/`, the package wheel it installs into Pyodide, and `samples.json`
-with the bundled contracts and three example reviews per case. The examples are
-built with the package's own scorer, which is the one import outside the
-standard library.
+with the bundled contracts, the example reviews for each case and example redline
+sets for the NDA. The examples are built with the package's own scorer, which is the
+one import outside the standard library.
 """
 
 from __future__ import annotations
@@ -308,7 +308,7 @@ PLAYGROUND_PAGE = Page(
     "playground/index.html",
     "playground/",
     "Playground",
-    "Score your own review JSON against a bundled case, in the browser, with the same scorer.",
+    "Score your own review JSON against a bundled case, or redlines of the NDA, in the browser, with the same scorer.",
 )
 
 

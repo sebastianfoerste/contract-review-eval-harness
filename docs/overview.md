@@ -62,7 +62,7 @@ The same stub reaches 0.95 to 0.96 clause F1 on all three bundled contracts, aga
 - Adversarial minimal-pair changes: critical false reassurance, required abstention, instruction injection, semantic invariance, repeated-run consistency.
 - Input drift and suite-level release eligibility (`PILOT_ELIGIBLE`, `HUMAN_REVIEW_REQUIRED`, `REJECT`).
 - Redline edits against gold redlines (NDA only), and quotations that stop before an exception. See [redlines and quote context](redlines-and-quote-context.md).
-- Your own pass/fail judge against human labels, and repeated runs against each other. See [judge calibration and consistency](judge-calibration-and-consistency.md).
+- Your own pass/fail judge against human labels, and how often repeated runs find each expected risk. See [judge calibration and consistency](judge-calibration-and-consistency.md).
 - Matter review: several documents read for one client, scored on conflicts between them, the position to take on each term, and the questions the file cannot answer. It runs from a checkout, and the first matter's answers are drafts. See [matter evaluation](MATTER_EVALUATION.md).
 
 `make test` is a regression gate, not an approval: a green CI run is not an approved benchmark result. The release policy is the eligibility decision, and the release certificate records it for the bundled reviews. See [certificate and robustness](certificate-and-robustness.md).
@@ -84,7 +84,7 @@ Optional live-model run (needs `uv sync --extra live` and `ANTHROPIC_API_KEY`; s
 - [Leaderboard](../examples/leaderboard.md): every committed review output re-scored by the production scorer and decided by the release policy (`make leaderboard`)
 - [Quickstart notebook](../examples/quickstart.ipynb) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/sebastianfoerste/contract-review-eval-harness/blob/main/examples/quickstart.ipynb), no install needed
 - [Results site](https://sebastianfoerste.github.io/contract-review-eval-harness/): the scorecard, release certificate, live run, leaderboard and robustness report as web pages, rebuilt from the committed evidence on every push to `main`. Read-only, nothing to install.
-- [Playground](https://sebastianfoerste.github.io/contract-review-eval-harness/playground/): paste your tool's review JSON, pick a bundled contract and score it in the browser. It runs the package wheel through Pyodide, so the exported JSON matches `contract-eval score` byte for byte, and the review never leaves the tab.
+- [Playground](https://sebastianfoerste.github.io/contract-review-eval-harness/playground/): paste your tool's review JSON, pick a bundled contract and score it in the browser, or score redlines of the NDA. It runs the package wheel through Pyodide, so the exported JSON matches `contract-eval score` byte for byte, and nothing you paste leaves the tab.
 - [Release certificate](../examples/release-certificate.md)
 - [Adversarial robustness report](../examples/adversarial-robustness-report.md) and its [HTML view](../examples/adversarial-robustness-report.html)
 - [Live-run snapshot, 2026-09-01](../examples/live-run-claude-opus-5-2026-09-01.md)
@@ -98,6 +98,8 @@ Optional live-model run (needs `uv sync --extra live` and `ANTHROPIC_API_KEY`; s
 - [Release certificate, gates and robustness lab](certificate-and-robustness.md), and [verifying the certificate offline](certificate-verification.md)
 - [Live runs, capture and replay](live-runs-and-capture.md)
 - [Regression monitoring across model and tool versions](regression-monitoring.md)
+- [Redlines and quote context](redlines-and-quote-context.md)
+- [Judge calibration and run consistency](judge-calibration-and-consistency.md)
 - [Gold sets, v1/v2 upgrade, evidence-bound scoring, gold schema v2](gold-sets-and-evidence.md)
 - [Evidence Lab and parity vectors](evidence-lab.md)
 - [Matter evaluation: several documents, rounds and conditions for one client](MATTER_EVALUATION.md)
@@ -140,4 +142,4 @@ Open tools by [@sebastianfoerste](https://github.com/sebastianfoerste) that trea
 - Live-model output is non-deterministic; a committed live run is a dated snapshot, not a stable benchmark.
 - [Legal currency ledger](legal-currency.md): the provisions the gold sets and documentation cite, each with its source and the date it was last verified.
 
-Human-authored legal judgment: AI tools assisted the implementation. The gold answer sets, risk taxonomy, clause types and grounding rules are the author's. Four NDA severity rationales were redrafted with AI assistance in October 2026, and the author adopted them after a check against the statutes. The six documents written for the first matter were drafted with AI assistance, as [matter evaluation](MATTER_EVALUATION.md) records. Stack: Python, Pydantic, pytest, uv. See [SECURITY.md](../SECURITY.md), [PRIVACY.md](../PRIVACY.md), [CONTRIBUTING.md](../CONTRIBUTING.md), [LICENSE](../LICENSE).
+Human-authored legal judgment: AI tools assisted the implementation. The gold answer sets, risk taxonomy, clause types and grounding rules are the author's. Four NDA severity rationales were redrafted with AI assistance in October 2026, and the author adopted them after a check against the statutes. The NDA's gold redlines were drafted with AI assistance, and the author reviewed and adopted them, with no second review ([details](redlines-and-quote-context.md#redline-scoring)). The six documents written for the first matter were drafted with AI assistance, as [matter evaluation](MATTER_EVALUATION.md) records. Stack: Python, Pydantic, pytest, uv. See [SECURITY.md](../SECURITY.md), [PRIVACY.md](../PRIVACY.md), [CONTRIBUTING.md](../CONTRIBUTING.md), [LICENSE](../LICENSE).

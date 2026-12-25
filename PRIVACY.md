@@ -49,5 +49,5 @@ and the default is `stub`.
 - **Playground**: scores in your browser. On first use the page loads the Pyodide
   runtime, with its `micropip` and `pydantic` packages, from the jsDelivr CDN
   (`cdn.jsdelivr.net/pyodide`), and the package wheel, the `score.py` bridge and the
-  example reviews (`samples.json`) from the results site itself. The pasted review is
-  handed to a web worker in the same tab and is not uploaded anywhere.
+  examples (`samples.json`) from the results site itself. A pasted review or redline set
+  is handed to a web worker in the same tab and is not uploaded anywhere.

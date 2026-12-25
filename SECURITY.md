@@ -16,7 +16,7 @@ does, and how to report a problem.
   project.
 - **The browser playground** on the results site: a web worker loads the Pyodide
   runtime from the jsDelivr CDN and the package wheel from the site, then scores a
-  pasted review inside the browser. The review is not uploaded.
+  pasted review or redline set inside the browser. Neither is uploaded.
 - **The web bench** (`app/`, `webapp/`): a Next.js server that receives a pasted review
   and scores it with the package. For a signed-in viewer it stores the scoring result, the
   label, the time and the account id in a Postgres database, not the review text. The
