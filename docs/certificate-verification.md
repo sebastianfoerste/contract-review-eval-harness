@@ -193,9 +193,10 @@ No command issues a certificate for another tool. What exists for a tool's own o
   with `result_sha256`, computed as in step 3 without the `result_sha256` field. A result on
   your own answer set is marked `comparison_only`.
 - That result has no date, no tool name, no harness version and no signature, and no
-  command verifies a stored one. To check it, run `score` again on the same files, with the
-  review path written the same way because the result records it, and compare
-  `result_sha256`.
+  command verifies a stored one. To check it, run `score` again at the same harness commit,
+  on the same files and with the same options, and compare `result_sha256`. Write the paths
+  of the review and of your own contract and answer set the same way, because the result
+  records them.
 - [Regression monitoring](regression-monitoring.md) compares the reviews of two versions of
   a tool.
 

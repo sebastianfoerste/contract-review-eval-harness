@@ -1,6 +1,9 @@
 # Gate your CI on contract-eval
 
-Three ways to fail a build when a contract review regresses, from least to most code.
+Three ways to fail a build on the release decision for a contract review, from least to
+most code. Each judges every review on its own and compares it with no earlier one. To see
+whether a new version of your tool does worse than the one before, use
+[regression monitoring](regression-monitoring.md).
 
 ## 1. The GitHub Action
 

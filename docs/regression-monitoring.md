@@ -121,7 +121,10 @@ uv run python scripts/rescore_reviews.py examples/captures
 - **Which cases.** The baseline's. A case only the current run has is named under the
   report and not compared.
 - **An older baseline** may lack an input the policy gained later. That input is shown as
-  `not in baseline` and is not counted as a change.
+  `not in baseline` and is not counted as a change. The baseline's decision cannot be
+  rebuilt without it, so the decision is not compared either: a review that is now rejected
+  because of that input alone is still `STABLE`. Pass the directory of the earlier reviews
+  to have both compared.
 
 | Option | Effect |
 |---|---|
@@ -140,9 +143,10 @@ bytes, and `run_sha256` and `report_sha256` seal each file as `result_sha256` se
 - **The contract and the answer set in the checkout**, with the declared clause aliases on,
   as the release policy scores. Both sides of a comparison are measured against the same
   answers.
-- **A capture is scored against today's answer set, not the one it embeds.** The run lists
-  what has moved since the capture was written under `input_drift`. To reproduce the number
-  a capture had on the day it was written, use
+- **A capture is scored against today's answer set, not the one it embeds.** What has
+  moved since the capture was written is listed under `input_drift` in `rescored-run.json`
+  (`--out` writes it); the printed Markdown does not show it. To reproduce the number a
+  capture had on the day it was written, use
   `contract-eval score-output --allow-input-drift`.
 - **A capture of another contract text is refused.** If the text a capture reviewed differs
   from the contract in the checkout, its quotations cannot be checked against that
@@ -151,10 +155,12 @@ bytes, and `run_sha256` and `report_sha256` seal each file as `result_sha256` se
   `rescored-run.json` records the scorer version and the SHA-256 of each contract and
   answer set. If one of them differs from the current run, the script stops with exit
   status 2 and asks for the directory of the earlier reviews, because the comparison would
-  show a change of scorer or answer set as a change of the tool. Keep the reviews, not only
-  the run. If only the run file is left, `contract-eval compare --baseline <run> --candidate
-  <run>` sets two run files side by side on its six metrics without that check; a
-  `rescored-run.json` is a run file it reads.
+  show a change of scorer or answer set as a change of the tool. The scorer version is the
+  package version, which does not move with every change to the scorer: a run stored at an
+  earlier commit of the same version passes this check even if the scoring code has changed
+  since. Keep the reviews, not only the run. If only the run file is left, `contract-eval
+  compare --baseline <run> --candidate <run>` sets two run files side by side on its six
+  metrics without that check; a `rescored-run.json` is a run file it reads.
 
 ## What the report says about the tool
 
@@ -169,11 +175,11 @@ only identity: name the directory after the version, or pass `--label`.
 - **One review per case is one sample.** Model output varies from run to run, so a
   difference between two versions can be that variation and not the version. The script
   reports the difference and does not test it. [`contract-eval
-  consistency`](judge-calibration-and-consistency.md#checking-whether-repeated-runs-agree)
-  measures how far repeated runs of one version agree.
+  consistency`](judge-calibration-and-consistency.md#checking-how-reliably-repeated-runs-find-a-risk)
+  measures how often repeated runs of one version find each expected risk.
 - **Bundled cases only.** A review of your own contract is scored one at a time with
   `contract-eval score --contract <file> --gold <file>`; this script does not compare those.
-- **No regression is not a pass.** Two versions that are both rejected are `STABLE`. The
+- **No regression is not a pass.** Two versions that are both rejected can be `STABLE`. The
   release decision of each review is in the run, and
   [what passing means](ci.md#what-passing-means) still applies.
 - **No command writes a capture yet.** `capture_attempt` is called from Python only, so most

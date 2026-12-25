@@ -1,9 +1,11 @@
-"""Write, or check, the JSON Schemas for a review and an answer set.
+"""Write, or check, the JSON Schemas for a review, an answer set, redlines and judge labels.
 
 A tool that wants to be scored targets `schemas/review-output.schema.json`; a team
 scoring against its own contracts writes answer sets to
-`schemas/expected-answer.schema.json`. Both are generated from the Pydantic models, so
-a model change without a regenerated schema fails CI here.
+`schemas/expected-answer.schema.json`. The redline schemas describe the files
+`contract-eval redline` reads, and `schemas/judge-labels.schema.json` the labels
+`contract-eval judge-check` reads. All are generated from the Pydantic models, so a
+model change without a regenerated schema fails CI here.
 """
 import argparse
 from pathlib import Path

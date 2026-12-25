@@ -94,9 +94,11 @@ here, such as the merge commit on `main`.
 If an output changes, regenerate the committed artifacts in `examples/` and commit them
 with your change: `uv run python -m contract_eval evaluate --case nda --out examples` (add
 `--format json` for `scorecard.json`) for the committed scorecard, `make certificate` for
-the release certificate, `make robustness` for the adversarial report. Regenerate the
-parity vectors (`make parity-vectors`) only for an intended scoring change or a new
-case. Regenerate the regression baseline (`make regression-baseline`) only when a score moves on purpose
+the release certificate, `make robustness` for the adversarial report. If the table of the
+NDA scorecard changed, copy it by hand into `docs/certificate-and-robustness.md` and
+`examples/sample-output.md`, and update the rows that `README.md` shows; `make test` fails
+until they match. Regenerate the parity vectors (`make parity-vectors`) only for an
+intended scoring change or a new case. Regenerate the regression baseline (`make regression-baseline`) only when a score moves on purpose
 or a case is added: `make test` and CI fail while any score differs from
 `examples/regression-baseline.json`, and `compare` fails a run in which a metric it tracks
 (clause precision, recall and F1, risk-flag accuracy, citation grounding, hallucination
@@ -130,8 +132,9 @@ Then generate the case's v2 draft, `annotations/drafts/<case>.candidate.v2.json`
 `make anchor-check`, `make certificate`, `make regression-baseline`, `make campaign-v2`,
 `make leaderboard`, `make robustness` and `make parity-vectors`. Update by hand what is
 still tied to the current cases: the obligation total in `tests/test_gold_v2.py`, the
-sent-template test in `tests/test_reference_evidence.py` (the annotation pack is frozen
-and has no template for a new case), the frozen-certificate tests in
+tests in `tests/test_rescore_reviews.py` that assume exactly the three current cases (one
+of them expects a committed 2026-09-01 capture for every case), the sent-template test in
+`tests/test_reference_evidence.py` (the annotation pack is frozen and has no template for a new case), the frozen-certificate tests in
 `tests/test_release_certificate.py` (and its two `dpa:diagnostics_mismatch` cases if the
 new name sorts before `dpa`), and `docs/legal-currency.md`: the line references that
 moved, and a row for each provision the ledger does not list yet. Then run `make check`,

@@ -167,7 +167,7 @@ captures under `examples/captures/` by state and print completed out of attempte
 | State | What happened |
 |---|---|
 | `started` | the capture was written and nothing after it, for example because the process was killed during the call |
-| `configuration_error` | the adapter reported a missing setting, such as no model |
+| `configuration_error` | the adapter reported a missing setting during the call; no bundled adapter does, because a missing model, Anthropic key or command stops the attempt before a capture is written |
 | `provider_error` | the call failed for any other reason |
 | `received` | a reply arrived and nothing was recorded after it |
 | `truncated` | the reply stopped at the output token limit |
@@ -189,4 +189,6 @@ captures under `examples/captures/` by state and print completed out of attempte
 - A failed attempt whose capture was edited stops the build, as an edited completed one
   does.
 
-To count a run, commit every capture it wrote, including the failed ones.
+To count a run, commit every capture it wrote, including the failed ones, directly in
+`examples/captures/`. A file in a subfolder, such as `examples/captures/<run>/`, is not
+read and not counted.
