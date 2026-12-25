@@ -95,8 +95,9 @@ Optional live-model run (needs `uv sync --extra live` and `ANTHROPIC_API_KEY`; s
 
 - [Metric reference: formulas, denominators and release impact](metrics.md)
 - [Score your own tool](score-your-own-tool.md) and [gate CI on it](ci.md)
-- [Release certificate, gates and robustness lab](certificate-and-robustness.md)
+- [Release certificate, gates and robustness lab](certificate-and-robustness.md), and [verifying the certificate offline](certificate-verification.md)
 - [Live runs, capture and replay](live-runs-and-capture.md)
+- [Regression monitoring across model and tool versions](regression-monitoring.md)
 - [Gold sets, v1/v2 upgrade, evidence-bound scoring, gold schema v2](gold-sets-and-evidence.md)
 - [Evidence Lab and parity vectors](evidence-lab.md)
 - [Matter evaluation: several documents, rounds and conditions for one client](MATTER_EVALUATION.md)

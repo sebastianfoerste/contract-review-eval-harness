@@ -13,6 +13,9 @@ binds the suite decision to a reproducible integrity digest. `make
 certificate-verify` re-runs the offline adapter, recomputes every score and input
 digest, and fails on certificate tampering or benchmark drift. A field that decides
 nothing, such as a diagnostic or an added key, is compared too.
+[Verify the release certificate offline](certificate-verification.md) walks a legal or
+procurement team through that check step by step, and says what the certificate does not
+carry: a date, a signature and the name and version of a tool.
 
 The [Adversarial Contract Robustness Lab](../examples/adversarial-robustness-report.md)
 adds eighteen deterministic minimal-pair scenarios across the NDA, SaaS and DPA
