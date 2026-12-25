@@ -218,3 +218,63 @@ jobs:
         run: |
           test "$OUTCOME" = failure
           python3 -c 'import json, sys; sys.exit(json.load(open("action-results/fixtures__nda_stub.json"))["decision"] != "REJECT")'
+
+  web-sync:
+    # contract-eval-web carries an export of this repository: the bundled cases, their
+    # hashes, the scoring vectors and the hash of every scorer module. The job puts the
+    # two repositories side by side and runs `make web-check`
+    # (scripts/check_web_sync.py), so an export that no longer matches fails here and
+    # not only on the maintainer's machine. A change under src/, data/, expected/,
+    # fixtures/ or annotations/, or to pyproject.toml, therefore fails this job until
+    # the web repository's main branch carries an export made from it (`make
+    # web-export`, after the change is committed). CONTRIBUTING.md has the order.
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: the check asks git whether the harness commit recorded in the
+      # export exists, and compares the export inputs in this checkout with it.
+      - name: Checkout code with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          path: contract-review-eval-harness
+
+      - name: Checkout contract-eval-web next to it
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sebastianfoerste/contract-eval-web
+          ref: main
+          persist-credentials: false
+          path: contract-eval-web
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: contract-eval-web/package-lock.json
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.5"
+          enable-cache: true
+          working-directory: contract-review-eval-harness
+
+      - name: Set up Python
+        run: uv python install 3.15
+
+      - name: Install dependencies
+        working-directory: contract-review-eval-harness
+        run: uv sync --locked --all-extras --dev
+
+      # The web repository's own installer: `npm ci` from its lockfile, as its CI runs it.
+      - name: Install the web repository's dependencies
+        working-directory: contract-eval-web
+        run: npm run install:ci
+
+      - name: Reject drift between the web export and this repository
+        working-directory: contract-review-eval-harness
+        env:
+          CONTRACT_EVAL_WEB_DIR: ${{ github.workspace }}/contract-eval-web
+        run: uv run python scripts/check_web_sync.py

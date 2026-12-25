@@ -133,6 +133,10 @@ run uses, so a replayed number proves something about the published one. Current
 drift fails by default; `--allow-input-drift` reproduces the historical result and marks
 it comparison-only and ineligible for certification.
 
+`score-output` takes one capture. To re-score a whole directory of captures or plain
+reviews and compare it with the reviews of an earlier model or tool version, see
+[regression monitoring](regression-monitoring.md).
+
 The [2026-09-01 run](../examples/live-run-claude-opus-5-2026-09-01.md) is worth reading for
 what it found in the harness rather than in the model. One captured adapter output was
 scored twice, with clause aliasing off and on. Identical bytes scored 0.522 and 0.783
