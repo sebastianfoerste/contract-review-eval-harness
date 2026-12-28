@@ -34,7 +34,7 @@ from contract_eval.scorer import (
 
 # Markers in their normalised form (lower case, punctuation removed). Each pairs with
 # the kind of limit it introduces. "including" is deliberately absent: it widens a
-# clause rather than limiting it, and nearly every clause contains one.
+# clause rather than limiting it.
 QUALIFIERS: tuple[tuple[str, str], ...] = (
     ("provided that", "condition"),
     ("provided however", "condition"),

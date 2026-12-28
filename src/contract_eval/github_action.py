@@ -39,6 +39,11 @@ def result_stem(review: Path) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "__", review.with_suffix("").as_posix()).strip("._")
 
 
+def _printable(text: str) -> str:
+    """A name or message as valid UTF-8: a byte of a file name that is not becomes `?`."""
+    return text.encode("utf-8", "replace").decode("utf-8")
+
+
 def _row(review: Path, result: dict[str, Any]) -> str:
     s = result["scores"]
     return (
@@ -106,9 +111,9 @@ def run(env: Mapping[str, str]) -> int:
                 alias_mode=alias_mode,
             )
         except ScoreInputError as exc:
-            reason = str(exc).splitlines()[0]
-            print(f"::error file={review}::{reason}")
-            errors.append(f"`{review}`: {reason}")
+            name, reason = _printable(str(review)), _printable(str(exc).splitlines()[0])
+            print(f"::error file={name}::{reason}")
+            errors.append(f"`{name}`: {reason}")
             status = max(status, 2)
             continue
         stem = result_stem(review)

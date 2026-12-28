@@ -237,20 +237,43 @@ def rescore(directory: Path, *, label: str | None = None, root: Path = ROOT) -> 
 def load_baseline(path: Path, *, root: Path = ROOT) -> dict[str, Any]:
     """A baseline run: a directory of reviews scored now, or a stored run file."""
     if path.is_dir():
-        return rescore(path, root=root)
+        run = rescore(path, root=root)
+        if not run["scores"]:
+            raise RescoreError(
+                f"{path}: no attempt in the baseline directory completed, so there is no "
+                "scored review to compare with"
+            )
+        return run
     try:
         run = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise RescoreError(f"{path}: cannot be read as a baseline run: {exc}") from exc
     scores = run.get("scores") if isinstance(run, dict) else None
     if not isinstance(scores, dict) or not scores or not all(
-        isinstance(case_scores, dict) for case_scores in scores.values()
+        isinstance(case_scores, dict)
+        and any(requirement.metric in case_scores for requirement in REQUIREMENTS)
+        for case_scores in scores.values()
     ):
         raise RescoreError(
             f"{path}: not a run with scores per case; pass a {RUN_FILE}, a run that "
             "`contract-eval evaluate` wrote, or a directory of reviews"
         )
+    # A run this script wrote is sealed; one that `contract-eval evaluate` wrote is not.
+    if (run.get("schema") == RUN_SCHEMA or "run_sha256" in run) and not _seal_holds(run):
+        raise RescoreError(
+            f"{path}: run_sha256 does not match the run, so the file was changed after it "
+            "was written"
+        )
     return run
+
+
+def _seal_holds(run: dict[str, Any]) -> bool:
+    payload = {key: value for key, value in run.items() if key != "run_sha256"}
+    try:
+        return run.get("run_sha256") == canonical_sha256(payload)
+    except UnicodeEncodeError:
+        # Text that is not valid UTF-8 was never sealed.
+        return False
 
 
 def _mapping(value: Any) -> dict[str, Any]:
@@ -316,8 +339,8 @@ def _identity(run: dict[str, Any]) -> dict[str, list[str]]:
         *(not_scored if isinstance(not_scored, list) else []),
     ]
     for field in IDENTITY_FIELDS:
-        values = {_mapping(_mapping(review).get("tool")).get(field) for review in reviews}
-        identity[field] = sorted(str(value) for value in values if value is not None)
+        values = [_mapping(_mapping(review).get("tool")).get(field) for review in reviews]
+        identity[field] = sorted({str(value) for value in values if value is not None})
     return identity
 
 
@@ -579,6 +602,17 @@ def main(argv: list[str] | None = None) -> int:
                     "--out is a directory of reviews; the files written there would be read "
                     "as reviews on the next run"
                 )
+            target = args.out / RUN_FILE
+            if (
+                args.baseline is not None
+                and target.exists()
+                and args.baseline.exists()
+                and target.samefile(args.baseline)
+            ):
+                raise RescoreError(
+                    f"--out would overwrite the baseline {args.baseline}, and the next run would "
+                    "compare the new version with itself"
+                )
         current = rescore(args.reviews, label=args.label)
         report = None
         if args.baseline is not None:
@@ -586,6 +620,14 @@ def main(argv: list[str] | None = None) -> int:
             report = drift(baseline, current, baseline_name=args.baseline.resolve().name)
     except RescoreError as exc:
         print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    except UnicodeEncodeError:
+        # The run and the report record names and are hashed as UTF-8, which cannot hold such text.
+        print(
+            "Error: a file name, a directory name, --label or a text in the baseline is not valid "
+            "UTF-8, so the result cannot record it",
+            file=sys.stderr,
+        )
         return 2
 
     if args.out is not None:

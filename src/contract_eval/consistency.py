@@ -11,8 +11,8 @@ replacement: with s successes in n runs, pass^k is C(s, k) / C(n, k). Raising s 
 the power k instead would overstate consistency when n is small.
 
 A run gets a risk right when it flags the clause at the answer set's severity and does
-not contradict itself about that clause. Consistency is not correctness: a program that
-returns the same wrong answer every time is perfectly consistent.
+not contradict itself about that clause. Agreement between runs does not count on its
+own: a program that returns the same wrong answer every time has a pass^k of 0.
 """
 
 from __future__ import annotations
@@ -112,6 +112,6 @@ def render_consistency(result: dict[str, Any]) -> str:
     )
     if result["identical_files"]:
         lines += ["", f"{result['identical_files']} of the {n} files repeat another file byte for byte. "
-                  "Copies are not independent runs and inflate both figures."]
+                  "Copies are not independent runs and can distort both figures."]
     lines += ["", "Consistency is not correctness, and no release decision reads these figures."]
     return "\n".join([*lines, ""])

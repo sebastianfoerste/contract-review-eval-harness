@@ -355,8 +355,9 @@ def score(
     try:
         target = load_case(case) if case is not None else load_case(contract=contract, gold=gold)
     except ValidationError as exc:
+        answers = gold if case is None else paths.gold_file(case)
         raise ScoreInputError(
-            f"{gold} is not a valid answer set (see schemas/expected-answer.schema.json):\n{exc}"
+            f"{answers} is not a valid answer set (see schemas/expected-answer.schema.json):\n{exc}"
         ) from exc
     except (OSError, ValueError) as exc:
         raise ScoreInputError(str(exc)) from exc
@@ -369,7 +370,17 @@ def score(
         ) from exc
     except OSError as exc:
         raise ScoreInputError(str(exc)) from exc
-    return result.to_dict()
+    try:
+        return result.to_dict()
+    except UnicodeEncodeError as exc:
+        # The result records the paths and is hashed as UTF-8, which cannot hold such a name.
+        named = ", ".join(
+            ascii(str(path)) for path in (review, contract, gold)
+            if path is not None and str(path).encode("utf-8", "replace").decode("utf-8") != str(path)
+        )
+        raise ScoreInputError(
+            f"the result cannot record a path that is not valid UTF-8; rename the file or folder: {named}"
+        ) from exc
 
 
 def redline(review: Path, *, case: str) -> dict:
@@ -382,18 +393,26 @@ def redline(review: Path, *, case: str) -> dict:
     try:
         target = load_case(case)
         gold = load_gold_redlines(case)
-        edits = RedlineReview.model_validate_json(review.read_text(encoding="utf-8"))
+    except ValidationError as exc:
+        raise ScoreInputError(
+            f"the answer set or the gold redlines of case {case!r} are not valid (see "
+            f"schemas/expected-answer.schema.json and schemas/gold-redlines.schema.json):\n{exc}"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+    try:
+        edits = RedlineReview.model_validate_json(review.read_bytes())
+        return score_redlines(target.source_text, target.expected.clause_anchors, gold, edits)
     except ValidationError as exc:
         raise ScoreInputError(
             f"{review} is not a redline JSON (see schemas/redline-review.schema.json):\n{exc}"
         ) from exc
     except (OSError, ValueError) as exc:
         raise ScoreInputError(str(exc)) from exc
-    return score_redlines(target.source_text, target.expected.clause_anchors, gold, edits)
 
 
 def redline_exit_code(decision: str, fail_on: str = "risk-open") -> int:
-    """1 when a risk stays open; with --fail-on needs-edit, also when edits are too heavy."""
+    """1 when a risk stays open; with --fail-on needs-edit, also when any other check fails."""
     failing = {"RISK_OPEN"} if fail_on == "risk-open" else {"RISK_OPEN", "NEEDS_EDIT"}
     return 1 if decision in failing else 0
 
@@ -407,6 +426,14 @@ def quote_check(review: Path, *, case: str) -> list[dict]:
 
     try:
         target = load_case(case)
+    except ValidationError as exc:
+        raise ScoreInputError(
+            f"{paths.gold_file(case)} is not a valid answer set "
+            f"(see schemas/expected-answer.schema.json):\n{exc}"
+        ) from exc
+    except (OSError, ValueError) as exc:
+        raise ScoreInputError(str(exc)) from exc
+    try:
         parsed, _ = load_review(review)
     except ValidationError as exc:
         raise ScoreInputError(
@@ -420,7 +447,8 @@ def quote_check(review: Path, *, case: str) -> list[dict]:
 def render_quote_check(case: str, items: list[dict]) -> str:
     lines = [f"# Quote context: {case}", ""]
     if not items:
-        return "\n".join([*lines, "No grounded quotation stops short of an exception or condition.", ""])
+        return "\n".join([*lines, "No grounded quotation stops short of an exception or condition. "
+                          "Quotations under three words are not checked.", ""])
     lines += [
         "Each row is a grounded quotation that leaves out a qualifier in the same sentence, or "
         "one that opens the next sentence. A diagnostic: read the clause again; the release "
@@ -447,7 +475,7 @@ def judge_check(labels: Path, *, observed: str | None = None) -> dict:
     passes = total = None
     if observed is not None:
         head, slash, tail = observed.partition("/")
-        if not slash or not head.strip().isdigit() or not tail.strip().isdigit():
+        if not slash or not head.strip().isdecimal() or not tail.strip().isdecimal():
             raise ScoreInputError(f"--observed takes passes/total, such as 720/1000, got {observed!r}")
         passes, total = int(head), int(tail)
     try:
@@ -723,7 +751,8 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Compare a pass/fail judge with human labels (schemas/judge-labels.schema.json): TPR, "
             "TNR, Cohen's kappa and, with --observed, a pass rate corrected for the judge's errors. "
-            "Exit status: 0 CALIBRATED, 1 NOT_CALIBRATED, 2 unreadable input."
+            "Exit status: 0 CALIBRATED, 1 NOT_CALIBRATED, 2 unreadable input or an --observed rate "
+            "that is impossible or cannot be corrected."
         ),
     )
     jc.add_argument("labels", type=Path, help="label JSON: one human and one judge verdict per output")
@@ -741,7 +770,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cs.add_argument("reviews", type=Path, nargs="+", help="review JSON files, one per run")
     cs.add_argument("--case", required=True, help=f"bundled case: {', '.join(ALL_CASES)}")
-    cs.add_argument("-k", type=int, default=3, help="runs that must succeed together (default: 3)")
+    cs.add_argument("-k", type=int, default=3, help="runs drawn for pass@k and pass^k (default: 3)")
     cs.add_argument("--severity", default="high", choices=["high", "medium", "low", "all"],
                     help="which expected risks to measure (default: high)")
     cs.add_argument("--format", default="markdown", choices=["markdown", "json"], help="what to print")

@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+import pytest
 
 from contract_eval import evaluate_review, load_case
 from contract_eval.cli import main
@@ -257,3 +260,24 @@ def test_out_adds_the_xml_file_only_when_the_format_is_junit(capsys, tmp_path):
 def test_the_report_is_deterministic(capsys):
     first = _run(capsys, STUB, "--case", "nda", "--format", "junit")[1]
     assert _run(capsys, STUB, "--case", "nda", "--format", "junit")[1] == first
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="other systems refuse a file name that is not UTF-8")
+@pytest.mark.parametrize("fmt", ["junit", "markdown", "json"])
+def test_a_file_name_that_is_not_utf8_is_an_input_error(capsys, tmp_path, fmt):
+    review = _write(tmp_path / "caf\udce9.json", _oracle())
+    code, out, err = _run(capsys, review, "--case", "nda", "--format", fmt)
+    assert code == 2
+    assert out == ""
+    assert "not valid UTF-8" in err
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="other systems refuse a file name that is not UTF-8")
+def test_the_message_names_the_file_whose_name_is_not_utf8(capsys, tmp_path):
+    review = _write(tmp_path / "review.json", _oracle())
+    answers = json.loads((ROOT / "expected" / "nda.json").read_text(encoding="utf-8"))
+    gold = _write(tmp_path / "caf\udce9.json", answers)
+    code, _, err = _run(capsys, review, "--contract", ROOT / "data" / "nda_sample.md", "--gold", gold)
+    assert code == 2
+    assert "caf\\udce9.json'" in err
+    assert "review.json" not in err
