@@ -7,7 +7,8 @@ from pydantic import ValidationError
 
 from contract_eval.cli import main
 from contract_eval.judge_calibration import (
-    Confusion, JudgeLabels, assign_splits, calibrate, corrected_interval, rogan_gladen, wilson,
+    Confusion, JudgeLabels, assign_splits, calibrate, corrected_interval, render_calibration,
+    rogan_gladen, wilson,
 )
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "judge" / "labels-worked-example.json"
@@ -85,6 +86,31 @@ def test_the_interval_is_deterministic():
     assert corrected_interval(720, 1000, counts) == corrected_interval(720, 1000, counts)
 
 
+def test_a_judge_without_errors_still_has_an_uncertain_corrected_rate():
+    result = calibrate(_labels(30, 0, 0, 30), observed_passes=720, observed_n=1000)
+    low, high = result["corrected"]["interval_95"]
+    # The unlabelled sample alone leaves 0.691 to 0.747 open; thirty labels per class add to that.
+    alone = wilson(720, 1000)
+    assert low < alone[0] and high > alone[1] + 0.01
+
+
+def test_a_perfect_observed_rate_still_has_an_interval():
+    result = calibrate(_labels(30, 0, 0, 30), observed_passes=10, observed_n=10)
+    low, high = result["corrected"]["interval_95"]
+    assert low < 0.9 and high == 1.0
+
+
+def test_labels_without_a_test_split_are_not_held_out():
+    result = calibrate(_labels(40, 0, 0, 40, split="dev"))
+    assert result["issues"] == ["no_held_out_split", "too_few_labels_per_class"]
+    assert result["accuracy"] is None
+    assert "| Accuracy, never decisive | not defined |" in render_calibration(result)
+
+
+def test_a_rate_nobody_measured_is_not_reported_as_too_low():
+    assert calibrate(_labels(40, 0, 0, 0))["issues"] == ["too_few_labels_per_class"]
+
+
 def test_wilson_interval_against_a_known_value():
     low, high = wilson(24, 30)
     assert (round(low, 3), round(high, 3)) == (0.627, 0.905)
@@ -119,7 +145,7 @@ def test_command_reports_the_synthetic_example_as_not_calibrated(capsys):
     assert result["kappa"] == 0.633 and result["corrected"]["corrected_pass_rate"] == 0.7913
 
 
-@pytest.mark.parametrize("observed", ["72%", "720", "11/10", "0/0"])
+@pytest.mark.parametrize("observed", ["72%", "720", "11/10", "0/0", "²/3", "2/³"])
 def test_command_rejects_a_bad_observed_rate(observed, capsys):
     with pytest.raises(SystemExit) as stop:
         main(["judge-check", str(EXAMPLE), "--observed", observed])

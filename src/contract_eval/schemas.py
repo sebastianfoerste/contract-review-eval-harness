@@ -1,9 +1,9 @@
-"""The JSON Schemas a tool targets to be scored by `contract-eval score`.
+"""The JSON Schemas of the files `contract-eval score`, `redline` and `judge-check` read.
 
-The Pydantic models are the single definition of a review and of an answer set. These
-schemas are generated from them so a tool written in any language can validate its
-output before it is scored, and the committed copies under `schemas/` are checked
-against the models so the published contract cannot drift from the one enforced.
+The Pydantic models are the single definition of each of these files. These schemas are
+generated from them so a tool written in any language can validate its output before it
+is scored, and the committed copies under `schemas/` are checked against the models so
+the published contract cannot drift from the one enforced.
 
 JSON Schema cannot express the cross-field rules `ExpectedAnswer` enforces, such as one
 severity rationale per risk flag, so the answer-set schema says so in `$comment`. A

@@ -130,13 +130,13 @@ uv run python scripts/rescore_reviews.py examples/captures
 |---|---|
 | `--baseline PATH` | the earlier version: a directory of its reviews, or a stored `rescored-run.json`. Without it the run is scored and printed, and nothing is compared |
 | `--label TEXT` | name of the tool and version that wrote the reviews (default: the directory name) |
-| `--out DIR` | also write `rescored-run.json` and, with `--baseline`, `drift-report.json` and `drift-report.md`. Not a directory of reviews: the files written would be read as reviews on the next run |
+| `--out DIR` | also write `rescored-run.json` and, with `--baseline`, `drift-report.json` and `drift-report.md`. Not a directory of reviews: the files written would be read as reviews on the next run. Not the directory of the stored baseline either: its `rescored-run.json` would be overwritten |
 | `--format markdown\|json` | what to print |
 | `--fail-on regression\|drift` | what exits 1: a score that got worse (default), or any change |
 
 Nothing in these files records when the script ran, so the same reviews give the same
 bytes, and `run_sha256` and `report_sha256` seal each file as `result_sha256` seals a
-`score` result.
+`score` result. A stored run whose `run_sha256` no longer matches is refused as a baseline.
 
 ## What the reviews are scored against
 

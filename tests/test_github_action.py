@@ -1,8 +1,11 @@
 """The GitHub Action's scoring step, run as the composite action runs it."""
 
 import json
+import os
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -176,3 +179,23 @@ def test_action_yml_passes_every_input_the_step_reads():
     assert read == set(passed)
     assert set(passed.values()) | {"python-version"} == declared - {"decision", "results-dir"}
     assert "contract_eval.github_action" in action
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="other systems refuse a file name that is not UTF-8")
+@pytest.mark.parametrize("content", [json.dumps(_oracle("nda")), "not json"], ids=["valid", "unreadable"])
+def test_a_file_name_that_is_not_utf8_fails_the_job_and_the_other_reviews_are_scored(workspace, content):
+    (workspace / "reviews" / "caf\udce9.json").write_text(content, encoding="utf-8")
+    (workspace / "reviews" / "good.json").write_text(json.dumps(_oracle("nda")), encoding="utf-8")
+    env = _env(workspace)
+    # A real standard output, because it refuses what pytest's capture would accept.
+    done = subprocess.run(
+        [sys.executable, "-m", "contract_eval.github_action"],
+        env={**os.environ, **env, "PYTHONPATH": str(ROOT / "src"), "PYTHONIOENCODING": "utf-8"},
+        cwd=workspace, capture_output=True, text=True, encoding="utf-8",
+    )
+    assert "Traceback" not in done.stderr
+    assert done.returncode == 2
+    assert "::error file=reviews/caf?.json::" in done.stdout
+    text = (workspace / "summary.md").read_text(encoding="utf-8")
+    assert "- Could not score `reviews/caf?.json`" in text
+    assert "| `reviews/good.json` | nda | **PILOT_ELIGIBLE** |" in text

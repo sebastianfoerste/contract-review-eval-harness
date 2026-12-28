@@ -11,8 +11,8 @@ let filter = "open", modified = false, expanded = false, reviewName = "";
 let redlineRequest = 0, redlineScored = null;
 const REDLINE_DECISIONS = { RISK_OPEN: "reject", NEEDS_EDIT: "human", SURGICAL: "pilot" };
 const REDLINE_NOTES = {
-  SURGICAL: "Every risk is closed within the footprint of the gold redline, with no collateral edits.",
-  NEEDS_EDIT: "Every risk is closed, but the edits are heavier or broader than the gold redline.",
+  SURGICAL: "Every risk is closed and every other check passed.",
+  NEEDS_EDIT: "Every risk is closed, but at least one other check failed.",
   RISK_OPEN: "At least one risk the gold redlines close is still open.",
 };
 
@@ -427,7 +427,8 @@ function renderRedline() {
   $("redline-decision-value").textContent = result.decision;
   $("redline-decision-note").textContent = REDLINE_NOTES[result.decision];
   const fmt = value => value === null || value === undefined ? "n/a" : value.toFixed(2);
-  $("redline-summary").textContent = `Risks closed: ${s.risks_closed} of ${s.gold_clauses}. Mean diff ratio ${fmt(s.mean_diff_ratio)} against ${fmt(s.mean_gold_diff_ratio)} for the gold redlines. Blast radius ${fmt(s.blast_radius)}: ${s.collateral_tokens} of ${s.edited_tokens} edited tokens fall in clauses the gold redlines leave unchanged.`;
+  $("redline-summary").textContent = `Risks closed: ${s.risks_closed} of ${s.gold_clauses}. Mean diff ratio ${fmt(s.mean_diff_ratio)} against ${fmt(s.mean_gold_diff_ratio)} for the gold redlines. Blast radius ${fmt(s.blast_radius)}: ${s.collateral_tokens} of ${s.edited_tokens} edited tokens fall in clauses the gold redlines leave unchanged.`
+    + (s.duplicate_redlines.length ? ` More than one redline for ${s.duplicate_redlines.join(", ")}: only the first is scored.` : "");
   $("redline-table").replaceChildren(...result.clauses.map(c => {
     const row = node("tr");
     const limit = c.mode === "surgical" ? fmt(c.footprint_limit) : c.mode === "fallback" ? `fidelity ${fmt(c.fidelity)}` : "0.00";

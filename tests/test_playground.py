@@ -9,6 +9,7 @@ import pytest
 
 from contract_eval.cases import ALL_CASES
 from contract_eval.cli import score
+from contract_eval.redline import DECISION_NOTES
 from contract_eval.scorer import normalize_text
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -237,6 +238,23 @@ def test_redline_examples_reach_their_decisions():
     assert decisions == {"gold": "SURGICAL", "heavy": "NEEDS_EDIT", "risk_open": "RISK_OPEN"}
     assert SAMPLES["cases"]["nda"]["redlines"]["status"] == "reviewed"
     assert SAMPLES["cases"]["saas"]["redlines"] is None
+
+
+def test_the_bench_names_a_clause_that_was_redlined_twice():
+    edits = json.loads(json.dumps(SAMPLES["cases"]["nda"]["redlines"]["examples"]["gold"]))
+    edits["redlines"].append(next(e for e in edits["redlines"] if e["clause_type"] == "notices"))
+    result = json.loads(bridge.redline_text(json.dumps(edits), "nda"))["result"]
+    assert result["decision"] == "NEEDS_EDIT"
+    # No row of the table carries this issue, so the page has to read it from the summary.
+    assert not any(clause["issues"] for clause in result["clauses"])
+    assert result["summary"]["duplicate_redlines"] == ["notices"]
+    assert "s.duplicate_redlines" in (ROOT / "playground" / "app.mjs").read_text(encoding="utf-8")
+
+
+def test_the_bench_explains_each_decision_as_the_scorecard_does():
+    page = (ROOT / "playground" / "app.mjs").read_text(encoding="utf-8")
+    for decision, note in DECISION_NOTES.items():
+        assert f'{decision}: "{note}"' in page
 
 
 def test_redline_errors_are_messages_without_tracebacks():

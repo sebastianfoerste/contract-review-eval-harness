@@ -25,7 +25,7 @@ Accuracy is printed and never decides. On a set with 90 percent good outputs, a 
 
 `contract_eval.judge_calibration.assign_splits` assigns 15 percent of the labels to `train`, 40 percent to `dev` and 45 percent to `test`, separately for each human class and by hashed id. Take few-shot examples from `train` only, tune the prompt on `dev`, and score `test` once. Assign the splits once: running the function again after adding labels can move an example from `train` or `dev` to `test`.
 
-The interval around the corrected rate comes from a parametric bootstrap that includes the sampling error of the labelled set. The corrected rate assumes that the judge errs on the unlabelled outputs as often as it did on the labelled ones. A new contract type or a new model can break that assumption, and the judge then needs new labels.
+The interval around the corrected rate comes from a simulation that draws TPR, TNR and the observed rate from their own uncertainty (a Beta distribution with a Jeffreys prior), so it includes the sampling error of the labelled set, also when the judge made no error there. The corrected rate assumes that the judge errs on the unlabelled outputs as often as it did on the labelled ones. A new contract type or a new model can break that assumption, and the judge then needs new labels.
 
 **Status.** The committed example is synthetic. Its counts (60, 10, 6 and 24) were invented to show the arithmetic, and it is reported as `NOT_CALIBRATED`, partly because its TNR is exactly 0.80. No judge has been calibrated in this repository, because no human pass/fail labels exist for one yet.
 

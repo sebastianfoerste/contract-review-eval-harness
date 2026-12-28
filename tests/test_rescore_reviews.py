@@ -58,6 +58,14 @@ def _edit(path: Path, change) -> None:
     path.write_text(json.dumps(review, indent=2) + "\n", encoding="utf-8")
 
 
+def _edit_run(path: Path, change) -> None:
+    """Change a stored run and seal it again, as if it had been written that way."""
+    _edit(path, change)
+    run = json.loads(path.read_text(encoding="utf-8"))
+    payload = {key: value for key, value in run.items() if key != "run_sha256"}
+    _edit(path, lambda document: document.update(run_sha256=canonical_sha256(payload)))
+
+
 def _drop_fabricated_citation(review: dict, case: str = "nda") -> None:
     """Remove the one quotation the stub invents, leaving every grounded one."""
     source = load_case(case, root=ROOT).source_text
@@ -358,7 +366,7 @@ def test_the_committed_evaluate_run_is_a_baseline_for_the_stub(capsys):
 )
 def test_a_stored_run_measured_differently_is_refused(tmp_path, capsys, change, reason):
     stored = _stored_run(tmp_path)
-    _edit(stored, change)
+    _edit_run(stored, change)
     current = _stub_reviews(tmp_path / "tool-2")
     capsys.readouterr()
 
@@ -374,8 +382,14 @@ def test_a_stored_run_measured_differently_is_refused(tmp_path, capsys, change, 
 
 @pytest.mark.parametrize(
     "content",
-    ['{"scores": {}}', '{"scores": {"nda": 0.9}}', '{"scores": ["nda"]}', "[]", '"nda"'],
-    ids=["no-cases", "score-not-a-mapping", "scores-a-list", "a-list", "a-string"],
+    [
+        '{"scores": {}}', '{"scores": {"nda": {}}}', '{"scores": {"nda": {"clause_f1": 1.0}}}',
+        '{"scores": {"nda": 0.9}}', '{"scores": ["nda"]}', "[]", '"nda"',
+    ],
+    ids=[
+        "no-cases", "empty-case", "case-without-a-decision-input", "score-not-a-mapping",
+        "scores-a-list", "a-list", "a-string",
+    ],
 )
 def test_a_baseline_without_scores_per_case_is_refused(tmp_path, capsys, content):
     current = _stub_reviews(tmp_path / "tool-2")
@@ -398,7 +412,7 @@ def test_a_baseline_that_cannot_be_read_is_refused(tmp_path, capsys):
 
 def test_a_baseline_value_of_the_wrong_kind_is_refused_and_named(tmp_path, capsys):
     stored = _stored_run(tmp_path)
-    _edit(stored, lambda run: run["scores"]["nda"].update(citation_grounding="high"))
+    _edit_run(stored, lambda run: run["scores"]["nda"].update(citation_grounding="high"))
     current = _stub_reviews(tmp_path / "tool-2")
     capsys.readouterr()
 
@@ -408,7 +422,7 @@ def test_a_baseline_value_of_the_wrong_kind_is_refused_and_named(tmp_path, capsy
 
 def test_a_stored_run_with_fields_of_the_wrong_kind_is_refused_not_crashed_on(tmp_path, capsys):
     stored = _stored_run(tmp_path)
-    _edit(stored, lambda run: run.update(provenance=["0.7"], reviews=["nda"], not_scored="none"))
+    _edit_run(stored, lambda run: run.update(provenance=["0.7"], reviews=["nda"], not_scored="none"))
     current = _stub_reviews(tmp_path / "tool-2")
     capsys.readouterr()
 
@@ -595,6 +609,90 @@ def test_out_may_not_be_a_directory_of_reviews(tmp_path, capsys):
         assert sorted(path.name for path in out.iterdir()) == ["dpa.json", "nda.json", "saas.json"]
 
 
+def test_text_that_is_not_utf8_is_an_input_error_and_not_a_regression(tmp_path, capsys):
+    current = _stub_reviews(tmp_path / "tool-2")
+    unsealed = tmp_path / "run.json"
+    shutil.copy(BASELINE_RUN, unsealed)
+    _edit(unsealed, lambda run: run.update(label="\ud800"))
+
+    for option in (["--label", "x\udcff"], ["--baseline", str(unsealed)]):
+        code = rescore_reviews.main([str(current), *option])
+        out, err = capsys.readouterr()
+        assert (code, out) == (2, "")
+        assert "not valid UTF-8" in err
+
+
+@pytest.mark.parametrize("name", [rescore_reviews.RUN_FILE, "tool-1.json"])
+def test_out_may_not_overwrite_the_stored_baseline(tmp_path, capsys, name):
+    stored = _stored_run(tmp_path)
+    # Reached through a link, so that comparing the two paths is not enough.
+    baseline = tmp_path / "accepted" / name
+    baseline.parent.mkdir()
+    baseline.symlink_to(stored)
+    before = stored.read_bytes()
+    current = _stub_reviews(tmp_path / "tool-2")
+    _edit(current / "nda.json", lambda review: review["citations"].append(FABRICATED))
+    capsys.readouterr()
+
+    code = rescore_reviews.main(
+        [str(current), "--baseline", str(baseline), "--out", str(stored.parent)]
+    )
+
+    out, err = capsys.readouterr()
+    assert (code, out) == (2, "")
+    assert "would overwrite the baseline" in err
+    assert stored.read_bytes() == before
+    assert [path.name for path in stored.parent.iterdir()] == [rescore_reviews.RUN_FILE]
+
+
+def test_a_directory_without_a_completed_review_is_not_a_baseline(tmp_path, capsys):
+    baseline = tmp_path / "tool-1"
+    dpa = _stub_captures(baseline, cases=("dpa",))["dpa"]
+    failed = dpa.model_copy(update={"state": "truncated", "output": None, "output_sha256": None})
+    write_capture(failed, baseline / f"{dpa.capture_id}.json")
+    current = _stub_reviews(tmp_path / "tool-2")
+
+    code = rescore_reviews.main([str(current), "--baseline", str(baseline)])
+
+    out, err = capsys.readouterr()
+    assert (code, out) == (2, "")
+    assert "no scored review to compare with" in err
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda run: run["scores"]["nda"].update(citation_grounding=0.5, hallucination_count=5),
+        lambda run: run.update(run_sha256=None),
+        lambda run: run.pop("run_sha256"),
+        lambda run: run.pop("schema"),
+        lambda run: run.update(label="\ud800"),
+    ],
+    ids=["score", "empty-seal", "no-seal", "no-schema", "not-utf8"],
+)
+def test_a_stored_run_changed_after_it_was_written_is_refused(tmp_path, capsys, change):
+    stored = _stored_run(tmp_path)
+    _edit(stored, change)
+    current = _stub_reviews(tmp_path / "tool-2")
+    capsys.readouterr()
+
+    code = rescore_reviews.main([str(current), "--baseline", str(stored)])
+
+    out, err = capsys.readouterr()
+    assert (code, out) == (2, "")
+    assert "run_sha256 does not match" in err
+
+
+def test_an_identity_field_of_the_wrong_kind_is_shown_and_does_not_crash(tmp_path, capsys):
+    stored = _stored_run(tmp_path)
+    _edit_run(stored, lambda run: run["reviews"]["nda"].update(tool={"adapter_id": ["stub"]}))
+    current = _stub_reviews(tmp_path / "tool-2")
+    capsys.readouterr()
+
+    assert rescore_reviews.main([str(current), "--baseline", str(stored)]) == 0
+    assert "['stub']" in capsys.readouterr().out
+
+
 # --- the direction of every decision input comes from the policy registry ------------
 
 
@@ -630,7 +728,7 @@ def test_a_change_is_worse_in_the_direction_the_requirement_fails(metric, before
 
 def test_an_input_the_baseline_lacks_is_named_and_not_counted_as_a_change(tmp_path, capsys):
     stored = _stored_run(tmp_path)
-    _edit(stored, lambda run: [scores.pop("citation_short_count") for scores in run["scores"].values()])
+    _edit_run(stored, lambda run: [scores.pop("citation_short_count") for scores in run["scores"].values()])
     current = _stub_reviews(tmp_path / "tool-2")
     capsys.readouterr()
 

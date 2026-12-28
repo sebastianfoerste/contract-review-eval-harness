@@ -17,8 +17,9 @@ Per gold clause it checks, deterministically:
 - **unrequested obligation words**: modal verbs such as "shall" or "must" the edit
   inserts beyond those the gold redline inserts.
 
-A clause marked `fallback` is scored differently: the playbook swaps in an approved
-clause, so the footprint is irrelevant and the check is fidelity to that clause.
+A clause marked `fallback` is scored differently: the gold redline replaces it as a
+whole, so fidelity to the gold clause takes the place of the footprint. The other checks
+still apply.
 
 Edits to clauses the gold redlines leave unchanged are collateral edits; their share of
 all edited tokens is the blast radius. Tokens are words and punctuation marks.
@@ -50,7 +51,11 @@ MODAL_WORDS = frozenset({"shall", "must", "will", "undertakes", "agrees"})
 _TOKEN = re.compile(r"\w+(?:['’-]\w+)*|[^\w\s]")
 _DEFINED_IN_PARENS = re.compile(r'\(\s*["“]([^"”]+)["”]\s*\)')
 _DEFINED_BY_MEANS = re.compile(r"^([A-Z][\w-]*(?: [A-Z][\w-]*)*) means\b", re.MULTILINE)
-_CROSS_REFERENCE = re.compile(r"\b(?:Section|Clause|Article|Annex|Schedule)s? \d+(?:\.\d+)*")
+_REFERENCE_NUMBER = r"\d+[A-Za-z]?(?:\.\d+)*(?:\([0-9A-Za-z]+\))*"
+_CROSS_REFERENCE = re.compile(
+    rf"\b(Section|Clause|Article|Annex|Schedule)(?: ({_REFERENCE_NUMBER})"
+    rf"|s ({_REFERENCE_NUMBER}(?:(?:,? (?:and|or|to) |, ){_REFERENCE_NUMBER})*))"
+)
 _HEADING = re.compile(r"^#{1,6} .*$", re.MULTILINE)
 
 RISK_CODES = frozenset({"redline_missing", "risk_not_closed"})
@@ -176,6 +181,15 @@ def _lost(original: str, revised: str, gold: str, items: list[str]) -> list[str]
     return [i for i in items if i in original and i in gold and i not in revised]
 
 
+def _references(text: str) -> set[str]:
+    """Whole references, so "Section 1" is not found inside "Section 12"; a list gives one each."""
+    return {
+        f"{kind} {number}"
+        for kind, single, several in _CROSS_REFERENCE.findall(text)
+        for number in re.findall(_REFERENCE_NUMBER, single or several)
+    }
+
+
 @dataclass
 class ClauseResult:
     clause_type: str
@@ -227,7 +241,7 @@ def _score_gold_clause(
         if similarity < FALLBACK_MIN_FIDELITY:
             issues.append("fallback_drift")
     lost_terms = _lost(original, revised, gold_text, terms)
-    lost_refs = _lost(original, revised, gold_text, sorted(set(_CROSS_REFERENCE.findall(original))))
+    lost_refs = sorted((_references(original) & _references(gold_text)) - _references(revised))
     if lost_terms:
         issues.append("defined_term_lost")
     if lost_refs:
@@ -319,7 +333,7 @@ def load_gold_redlines(case: str, root: Path | None = None) -> GoldRedlines:
     path = paths.resolve_root(root) / paths.redline_gold_file(case)
     if not path.is_file():
         raise FileNotFoundError(f"no gold redlines for case {case!r} (looked for {paths.redline_gold_file(case)})")
-    return GoldRedlines.model_validate_json(path.read_text(encoding="utf-8"))
+    return GoldRedlines.model_validate_json(path.read_bytes())
 
 
 def has_gold_redlines(case: str, root: Path | None = None) -> bool:
@@ -330,8 +344,8 @@ def has_gold_redlines(case: str, root: Path | None = None) -> bool:
 
 
 DECISION_NOTES = {
-    "SURGICAL": "Every risk is closed within the footprint of the gold redline, with no collateral edits.",
-    "NEEDS_EDIT": "Every risk is closed, but the edits are heavier or broader than the gold redline.",
+    "SURGICAL": "Every risk is closed and every other check passed.",
+    "NEEDS_EDIT": "Every risk is closed, but at least one other check failed.",
     "RISK_OPEN": "At least one risk the gold redlines close is still open.",
 }
 
@@ -344,7 +358,7 @@ ISSUE_TEXT = {
     "cross_reference_lost": "a cross-reference the clause used is gone",
     "unrequested_obligation_words": "obligation words added beyond those in the gold redline",
     "collateral_edit": "a clause the gold redlines leave unchanged was edited",
-    "unknown_clause": "a redline names a clause the contract does not have",
+    "unknown_clause": "a redline uses a clause name the answer set does not have; aliases are not applied",
     "duplicate_redline": "two redlines for the same clause; the first is scored",
 }
 

@@ -15,7 +15,8 @@ percent accurate on a set with 90 percent good outputs and catches no failure at
 
 A judge with known error rates still reports a biased pass rate on unlabelled outputs.
 The Rogan-Gladen estimator removes that bias: (observed + TNR - 1) / (TPR + TNR - 1).
-It is undefined when TPR + TNR is 1 or less, because such a judge carries no information.
+It is not applied when TPR + TNR is 1 or less, because such a judge does no better than
+chance.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 CALIBRATION_SCHEMA = "contract-eval.judge-calibration.v1"
 MIN_RATE = 0.80
 MIN_PER_CLASS = 30
-BOOTSTRAP_REPLICATES = 2000
+REPLICATES = 50_000
 SPLIT_SHARES = (("train", 0.15), ("dev", 0.40), ("test", 0.45))
 
 Label = Literal["pass", "fail"]
@@ -139,19 +140,20 @@ def rogan_gladen(observed_pass_rate: float, tpr: float, tnr: float) -> float:
     return min(1.0, max(0.0, (observed_pass_rate + tnr - 1) / informative))
 
 
-def _binomial(rng: random.Random, n: int, p: float) -> int:
-    """A binomial draw; the normal approximation keeps large samples fast."""
-    if n > 1000:
-        return min(n, max(0, round(rng.gauss(n * p, math.sqrt(n * p * (1 - p))))))
-    return sum(rng.random() < p for _ in range(n))
+def _draw_rate(rng: random.Random, successes: int, n: int) -> float:
+    """One plausible true rate behind `successes` in `n`, from Beta(s + 1/2, n - s + 1/2)."""
+    return rng.betavariate(successes + 0.5, n - successes + 0.5)
 
 
 def corrected_interval(
     observed_passes: int, observed_n: int, counts: Confusion, *, seed: int = 0
 ) -> tuple[float, float, int]:
-    """95 percent parametric bootstrap interval, and how many replicates were unusable.
+    """95 percent simulation interval, and how many replicates were unusable.
 
     It carries the sampling error of the labelled set as well as of the unlabelled one.
+    Resampling the measured rates would not: a judge without an error in 30 labels would
+    be perfect in every replicate. Each rate is therefore drawn from its own uncertainty,
+    a Beta distribution with a Jeffreys prior.
     A replicate whose TPR and TNR sum to 1 or less has no estimate and is dropped.
     """
     if counts.tpr is None or counts.tnr is None:
@@ -159,28 +161,29 @@ def corrected_interval(
     rng = random.Random(seed)
     good, bad = counts.tp + counts.fn, counts.tn + counts.fp
     estimates: list[float] = []
-    for _ in range(BOOTSTRAP_REPLICATES):
-        tpr = _binomial(rng, good, counts.tpr) / good
-        tnr = _binomial(rng, bad, counts.tnr) / bad
-        rate = _binomial(rng, observed_n, observed_passes / observed_n) / observed_n
+    for _ in range(REPLICATES):
+        tpr = _draw_rate(rng, counts.tp, good)
+        tnr = _draw_rate(rng, counts.tn, bad)
+        rate = _draw_rate(rng, observed_passes, observed_n)
         if tpr + tnr - 1 > 1e-9:
             estimates.append(rogan_gladen(rate, tpr, tnr))
     if not estimates:
-        raise ValueError("no usable bootstrap replicate: the judge is too close to chance")
+        raise ValueError("no usable replicate: the judge is too close to chance")
     estimates.sort()
     last = len(estimates) - 1
     return (
         estimates[round(0.025 * last)],
         estimates[round(0.975 * last)],
-        BOOTSTRAP_REPLICATES - len(estimates),
+        REPLICATES - len(estimates),
     )
 
 
 def assign_splits(human_labels: dict[str, Label], *, salt: str = "v1") -> dict[str, Split]:
     """Assign 15/40/45 train/dev/test per human class, by hashed id.
 
-    The assignment depends only on the ids, the labels and the salt, so nobody can move
-    an awkward example out of the test split without it showing.
+    The assignment depends only on the ids, the labels and the salt, so running it again
+    on the same labels shows whether an example was moved out of the test split.
+    `judge-check` does not make that comparison.
     """
     assigned: dict[str, Split] = {}
     for label in ("pass", "fail"):
@@ -216,13 +219,14 @@ def calibrate(
     issues: list[str] = []
     if data.origin == "synthetic":
         issues.append("synthetic_labels")
-    if not has_splits:
+    if not any(row.split == "test" for row in data.labels):
         issues.append("no_held_out_split")
     if min(counts.tp + counts.fn, counts.tn + counts.fp) < MIN_PER_CLASS:
         issues.append("too_few_labels_per_class")
-    if counts.tpr is None or counts.tpr <= MIN_RATE:
+    # A rate that is not defined has no label in its class, which the check above reports.
+    if counts.tpr is not None and counts.tpr <= MIN_RATE:
         issues.append("tpr_not_above_minimum")
-    if counts.tnr is None or counts.tnr <= MIN_RATE:
+    if counts.tnr is not None and counts.tnr <= MIN_RATE:
         issues.append("tnr_not_above_minimum")
 
     corrected: dict[str, Any] | None = None
@@ -253,7 +257,7 @@ def calibrate(
         "tpr_interval_95": None if tpr_interval is None else [_round(v) for v in tpr_interval],
         "tnr": _round(counts.tnr),
         "tnr_interval_95": None if tnr_interval is None else [_round(v) for v in tnr_interval],
-        "accuracy": _round(counts.accuracy),
+        "accuracy": _round(counts.accuracy if counts.n else None),
         "kappa": _round(counts.kappa),
         "corrected": corrected,
         "settings": {"min_rate": MIN_RATE, "min_per_class": MIN_PER_CLASS},

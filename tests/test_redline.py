@@ -1,6 +1,7 @@
 """Redline scoring: risk closed, edit footprint, terms, obligation words, collateral edits."""
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -152,12 +153,66 @@ def test_an_unchanged_copy_of_another_clause_is_not_collateral():
     assert result["decision"] == "SURGICAL"
 
 
+def _lost_references(kept: str, changed: str) -> list[str]:
+    """The lost references of an edit that equals the gold redline except for `kept`."""
+    text = f"The cap in {kept} applies."
+    gold = GoldRedlines(case="x", status="draft", clauses={"cap": GoldRedline(gold=text)})
+    review = RedlineReview(redlines=[RedlineEdit(clause_type="cap", revised=text.replace(kept, changed))])
+    result = score_redlines(f"## 1. Cap\n\n{text}\n", {"cap": "The cap in"}, gold, review)
+    (clause,) = result["clauses"]
+    assert ("cross_reference_lost" in clause["issues"]) == bool(clause["lost_cross_references"])
+    return clause["lost_cross_references"]
+
+
 def test_a_lost_cross_reference_or_defined_term_is_named():
     result = _score({**_gold_edits(), "liability": "Liability of the seller is capped at the fees paid."})
     liability = next(c for c in result["clauses"] if c["clause_type"] == "liability")
     assert liability["lost_cross_references"] == ["Section 1"]
     assert liability["lost_terms"] == ["Supplier"]
     assert {"cross_reference_lost", "defined_term_lost"} <= set(liability["issues"])
+
+
+def test_a_cross_reference_changed_to_a_longer_number_is_lost():
+    text = GOLD.clauses["liability"].gold.replace("Section 1.", "Section 12.")
+    result = _score({**_gold_edits(), "liability": text})
+    liability = next(c for c in result["clauses"] if c["clause_type"] == "liability")
+    assert liability["lost_cross_references"] == ["Section 1"]
+    assert result["decision"] == "NEEDS_EDIT"
+
+
+@pytest.mark.parametrize(
+    ("kept", "changed", "lost"),
+    [
+        ("Section 3.2", "Section 3.21", "Section 3.2"),
+        ("Article 28(3)", "Article 28(4)", "Article 28(3)"),
+        ("Article 28(3)", "Article 28(30)", "Article 28(3)"),
+        ("Clause 5", "Clause 5a", "Clause 5"),
+        ("Clause 5a", "Clause 5b", "Clause 5a"),
+        ("Sections 4 and 3", "Sections 4 and 13", "Section 3"),
+        ("Sections 3 to 5", "Sections 3 to 15", "Section 5"),
+    ],
+)
+def test_a_changed_cross_reference_is_lost_in_every_form(kept, changed, lost):
+    assert _lost_references(kept, changed) == [lost]
+
+
+@pytest.mark.parametrize(
+    ("kept", "changed"),
+    [
+        ("Sections 3 and 4", "Sections 4 and 3"),
+        ("Sections 3 and 4", "Section 3 and Section 4"),
+        ("Section 1", "Sections 1 and 2"),
+        ("Section 3 and again Section 3", "Section 3"),
+    ],
+)
+def test_a_reference_that_is_still_there_in_another_form_is_not_lost(kept, changed):
+    assert _lost_references(kept, changed) == []
+
+
+def test_a_cross_reference_the_gold_redline_drops_too_is_not_lost():
+    gold = GOLD.model_copy(deep=True)
+    gold.clauses["liability"].gold = "The Supplier's liability is capped at the fees paid."
+    assert _score(_gold_edits(gold), gold)["issues"] == []
 
 
 def test_obligation_words_beyond_the_gold_redline_are_flagged():
@@ -277,3 +332,63 @@ def test_redline_exit_codes():
     assert redline_exit_code("NEEDS_EDIT") == 0
     assert redline_exit_code("RISK_OPEN") == 1
     assert redline_exit_code("NEEDS_EDIT", "needs-edit") == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda data: data["clauses"].update(warranty={"gold": "x"}), "does not locate: warranty"),
+        (lambda data: data.pop("clauses"), "schemas/gold-redlines.schema.json"),
+        (None, "schemas/gold-redlines.schema.json"),
+    ],
+    ids=["unlocatable-clause", "malformed", "not-utf8"],
+)
+def test_a_broken_gold_file_exits_2_and_does_not_blame_the_redline_file(
+    change, message, tmp_path, monkeypatch, capsys
+):
+    for folder in ("data", "expected", "fixtures", "redlines"):
+        shutil.copytree(ROOT / folder, tmp_path / folder)
+    path = tmp_path / "redlines" / "nda.json"
+    if change is None:
+        path.write_bytes(b"\xff\xfe{}")
+    else:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        change(data)
+        path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as stop:
+        main(["redline", "redlines/examples/nda_heavy.json", "--case", "nda"])
+    assert stop.value.code == 2
+    error = capsys.readouterr().err
+    assert message in error
+    assert "is not a redline JSON" not in error
+
+
+def test_a_redline_file_that_is_not_utf8_is_named(tmp_path, capsys):
+    review = tmp_path / "edits.json"
+    review.write_bytes(b"\xff\xfe{}")
+    with pytest.raises(SystemExit) as stop:
+        main(["redline", str(review), "--case", "nda"])
+    assert stop.value.code == 2
+    assert "edits.json is not a redline JSON" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["score", "quote-check"])
+def test_a_broken_answer_set_is_named_and_the_review_is_not_blamed(command, tmp_path, monkeypatch, capsys):
+    for folder in ("data", "expected", "fixtures"):
+        shutil.copytree(ROOT / folder, tmp_path / folder)
+    (tmp_path / "expected" / "nda.json").write_text("{}", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as stop:
+        main([command, "fixtures/nda_stub.json", "--case", "nda"])
+    assert stop.value.code == 2
+    assert "Error: expected/nda.json is not a valid answer set" in capsys.readouterr().err
+
+
+def test_the_decision_notes_hold_for_every_way_to_reach_the_decision():
+    """NEEDS_EDIT also follows from an input problem, with no edit heavier than the gold one."""
+    review = RedlineReview(redlines=[
+        RedlineEdit(clause_type=k, revised=v) for k, v in [*_gold_edits().items(), *_gold_edits().items()]
+    ])
+    text = render_redline(score_redlines(CONTRACT, ANCHORS, GOLD, review))
+    assert "**Decision: NEEDS_EDIT.** Every risk is closed, but at least one other check failed." in text
